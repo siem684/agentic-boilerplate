@@ -247,6 +247,20 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 
 ## Guardrails
 
+None of these is provided by BMAD; the question is only what v7 changes for them.
+
+| Guardrail | What v7 changes | Conflict | Verdict |
+|---|---|---|---|
+| **Protected paths: `permissions.deny`** (`.claude/settings.json`) and **the protect-paths hook** (`.claude/hooks/protect-paths.mjs`) | `bmad-build`, `bmad-build-auto`, `bmad-code-review` (with a plan) and Sofia all write into the output folder `_bmad-output/`: plans, `deferred-work.md`, result files, the ticket tree (Dev loop, Review, Tickets). Rendering writes `_bmad/render/` through a script. Skill files move to `.agents/skills/`. | Agents cannot write `_bmad-output/` with Edit/Write, so no v7 build or ticket skill can run under our rules. `_bmad/` writes happen through `uv run` scripts, which the hook allows (no redirect, no mutating command). | **Change.** Remove `_bmad-output/**` from the deny rules and the hook: under the verdict rule BMAD's working folder must be writable. `_bmad/` stays protected (config and customisations); `_bmad/custom/` stays project-owned and edited by people. `.agents/` stays unprotected (owner decision). Record this in a new ADR that supersedes the `_bmad-output/` part of ADR 0004, and update `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `architecture.md`, `decisions.md`, `security-model.md` and `tests/agentic/protect-paths.test.mjs`. |
+| **CODEOWNERS** (`.github/CODEOWNERS`) | Nothing: it names `/.github/`, `/.claude/`, `/docs/adr/` and `/CLAUDE.md`, none of them v7 paths. | If `bmad-project-context` reduces `CLAUDE.md` to `@AGENTS.md`, the rules move to a file CODEOWNERS does not name. | **Keep**, and add `/AGENTS.md`. |
+| **File-ownership layers** (`layers.json`) | Skills live in `.agents/skills/`, plus `skills-lock.json` and `bmod-*` record skills. | The `vendored` layer misses them, so `sync.mjs` and the docs treat them as project files. | **Keep**, and add `.agents/skills/bmad*/**`, `.agents/skills/bmod-*/**`, `.claude/skills/bmod-*/**` and `skills-lock.json` to `vendored`. |
+| **Budget cap and loop limits** (ADR 0003) | `bmad-build-auto` has its own repair loop (up to five review rounds) and spawns lens subagents (Dev loop). | The inner limit changes from our 2 fixer rounds to BMAD's. The outer bounds (`--max-turns`, `timeout-minutes`, the post-hoc cost alert) still hold, but their defaults (40 turns, $5 dev, 20 turns and $1 review) were set for our loop. | **Keep**, as wrapper. ADR 0003's "2 fixer rounds" becomes "BMAD's review limit inside a run, one automated review round across runs". The defaults are re-measured on the first integrated runs. |
+| **Context trimming** (`scripts/trim-skills.mjs`) | v7 skills under `.claude/skills/` are links, which the script skips (`scripts/trim-skills.mjs:27`). v7 skills also need `bmad`, `bmod-core-tools` and `bmod-method` to resolve. | None that hurts: BMAD skills are kept, which is right (owner decision). Non-BMAD skills are still trimmed. | **Keep**, and log that BMAD is installed (owner decision). |
+| **Telemetry** (`scripts/telemetry.mjs`) | Subagent spend inside a v7 run (lenses, coding subagent) shows up in the same execution file. | None known. | **Keep** (see Eval and cost reporting). |
+| **Lean per-project settings** (ADR 0011) | v7 skills are project skills, which `lean` leaves out on purpose (`scripts/lean-plan.mjs:40-42`). A full v7 install adds about 31 skills, and every description costs context in local sessions. | None in `lean` itself. The size is set by which BMAD modules are installed. | **Keep.** The pin recommendation installs only `core-tools` and `method` (see below). |
+| **Staleness** (ADR 0010) | BMAD v7 comes from GitHub tags, not npm. `bmad` also checks for updates itself. | `staleness.mjs` cannot see v7 (v6 references). | **Keep** (manual, ADR 0010), and add a GitHub-tags source for BMAD. |
+| **graphify** (ADR 0006) | 3.3 MB of skill text in `.agents/skills/`. | ADR 0006 excludes `.claude/skills` and `_bmad*` but not `.agents/`. | **Keep**, and exclude `.agents/`. |
+
 ## v6 references
 
 Every template file that names a v6 path, v6 skill or the v6 pin, with what it becomes under v7. Source: a search for `_bmad`, `bmad-*`, `epics.md`, `sprint-status`, `stories.yaml` and `6.12` across the tracked files (59 hits in 25 files). Paths that stay the same in v7 are marked *unchanged*: `_bmad/`, `_bmad/custom/` and the output folder `_bmad-output/` all still exist. The output folder is the default of `core.output_folder` ([_bmad/config.toml](../../../_bmad/config.toml)).
@@ -285,6 +299,34 @@ What v7 changes in the layout:
 | `docs/superpowers/specs/2026-11-23-boilerplate-design.md`, `2026-11-24-documentation-pass-design.md` | `_bmad/`, `_bmad/custom` | History; leave as is. |
 
 ## BMAD pin and prerequisites
+
+**Recommendation: pin 7.0.0**, installing only the `core-tools` and `method` modules. Move the pin in one step, together with the replace and integrate work, not before it.
+
+- **Why 7.x.**
+  - Every replace and integrate verdict above depends on v7 features v6.12 lacks: `bmad-build-auto` with plan status and halts, `bmad-code-review` with `interactive=false` and `fixes=handoff`, the ticket tree and GitHub store, and `core.models`.
+  - Staying on 6.12 would keep the template's own versions of all of these, which the verdict rule rejects.
+  - v6.12 is maintained for bug fixes only (`npx bmad-method@6 install`, *release notes*).
+- **Why not right now.**
+  - v7.0.0 is one day old, and its installer is not on npm yet.
+  - Moving the pin before the CI changes (uv, `uv run`, the subagent tool, the `_bmad-output/` guardrail) would break the BMAD skills our CI agents name today. v6 skills were plain Markdown; v7 skills stop without `uv` (Template parts).
+  - The pin moves in the same change set as the CI and guardrail work.
+- **Why only `core-tools` and `method`.**
+  - The CI loop needs only these.
+  - `toolsmith`, `founder` and `creative` add skills whose descriptions cost context in every local session (Guardrails, lean).
+  - The installer's `--yes` without `--modules` also installs `toolsmith`, so the install command must name `-m method` (*installer README*).
+  - A project can add modules itself.
+- **Migration for existing spawned projects.** A project on 6.12 upgrades with `bmad setup` and `bmad migrate method` (*release notes*). `migrate_v6.py --clean` backs up `_bmad/` first. This is a human step, like every upgrade (ADR 0010).
+
+**New prerequisites for spawned projects.**
+
+| Prerequisite | Today | Under v7 |
+|---|---|---|
+| Node | 22, in all three workflows and the contributing guide (`.github/workflows/*.yml`; `CONTRIBUTING.md`) | Node 22+ (installer). No change. |
+| `uv` with Python 3.11+ | Only suggested for graphify (`vendor.json`) | **Required** wherever a BMAD skill runs: developer machines, `claude.yml` and the `review` job (`astral-sh/setup-uv`, pinned by SHA like the other actions). `resolve_config.py` refuses Python < 3.11 (`bmad/scripts/resolve_config.py:31`). |
+| `gh` 2.94+ | Any `gh` | Only for projects that publish tickets with Sofia's GitHub store (`bmad-agent-po/config/github-ticketing.toml`). |
+| Symlinks | Not needed | The Skills CLI links `.claude/skills/*` to `.agents/skills/*`. On Windows without symlink rights, install with `--copy` (*installer README*). |
+
+`check.mjs` should report `uv` (and its Python) when BMAD is installed, the way it reports secrets today.
 
 ## Notes for #23 and #10
 
