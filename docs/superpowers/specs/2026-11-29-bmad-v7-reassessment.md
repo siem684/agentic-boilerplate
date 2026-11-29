@@ -169,6 +169,82 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 
 **Reason.** v7 now owns the vocabulary and the config for model tiers, including a router tier with Jev in its catalog. A separate template router config would duplicate it. v7 does not yet route anything itself, so there is nothing to integrate beyond reading its config.
 
+### Install, update and sync: `init.mjs`, `vendor.mjs`, `sync.mjs`, `staleness.mjs`
+
+**What v7 provides.**
+
+- **Installer.** `npx bmad-method` (Node 22+, from `bmad-code-org/bmad-installer`) is a wrapper over the Skills CLI. It runs headless: `npx bmad-method install -d <dir> -m method -t claude-code -y`, with `update`, `status` and `--copy` when symlinks fail on Windows (*installer README*). It guards v6 projects before upgrading. It is not on npm yet: `latest` is still `6.12.4` (see v6 references).
+- **Direct install.** `npx skills add bmad-code-org/BMAD-METHOD/skills/<module> --skill '*'`, with `#<ref>` for a branch or tag (*release notes*, Breaking).
+- **Setup and migration.** `bmad setup` writes `_bmad/` and the config. It checks for updates "with cached startup checks", keeps a tag-pinned install on its tag, and runs v6 migration: `bmad migrate method`, with a backup to `.v6-v7-migration-backup-<datetime>/` (`bmad/references/setup.md`; `bmad/scripts/setup.py:1776-1802`; `bmad/scripts/migrate_v6.py`).
+
+**What we have.**
+
+- `vendor.json` pins BMAD and graphify with an install command and a detect rule. `vendor.mjs list`/`verify` reports whether the installed version matches the pin, read-only and offline (`docs/agentic/vendoring.md`).
+- `init.mjs` fills in placeholders, deletes template-only files and runs the lean step. It does not install BMAD.
+- `sync.mjs` updates template-owned files in a spawned project. It never touches `vendored` paths (`layers.json`).
+- `staleness.mjs` compares pins with npm and PyPI. It is run by hand (ADR 0010).
+
+**Conflicts.**
+
+- The detect rule reads `_bmad/_config/manifest.yaml`, which v7 does not have.
+- The pin's source is npm, which has no v7.
+- `staleness.mjs` has no GitHub-tags source (see v6 references).
+- `sync.mjs` and `bmad` updates do not overlap: one moves template files, the other moves BMAD skills.
+
+**Verdict: integrate.**
+
+- `vendor.json` stays our pin record, since it also covers graphify, and BMAD has no record of "the version this template was tested with".
+- Its BMAD entry points at BMAD's own installer: the headless `npx bmad-method install … -t claude-code -y` once v7 is on npm, `npx skills add …#v7.0.0` until then.
+- Detection reads both layouts and reports the version (owner decision).
+- Upgrades are BMAD's own (`npx bmad-method update`, `bmad setup`, `bmad migrate method`) and the vendoring guide says so. A human still runs them and changes the pin (ADR 0010, CLAUDE.md "Staying current").
+- `staleness.mjs` checks BMAD against GitHub tags.
+- `init.mjs` and `sync.mjs` stay as they are.
+
+**Reason.** Installing and migrating BMAD is BMAD's job and v7 does it well, including v6 migration. The template only has to record which version it was tested with and check it, which BMAD doesn't do for us.
+
+### Project context: seeded `CLAUDE.md` and `bmad-project-context`
+
+**What v7 provides.** `bmad-project-context` writes and maintains "a small verified block inside `AGENTS.md`" between `<!-- bmad:context -->` markers. The block has a provenance line naming the commit it was verified against (`bmad-project-context/SKILL.md:8`; `references/template.md`).
+
+- It covers orientation, policy, where things are, running and verifying, conventions, and known pitfalls. Pitfalls are recorded from observed agent mistakes.
+- On adoption it moves existing instructions into the block and proposes reducing `CLAUDE.md` to `@AGENTS.md`, "once that import is verified for every harness in use". No instruction may live in two loaded files (`SKILL.md:97`).
+- It is a conversation: it asks what rules the user brings and interviews the gaps (steps 2 and 4). The method's install message recommends it as the next step after installing (`bmod-method/bmod.toml`, `post_install_message`).
+
+**What we have.** A seeded `CLAUDE.md` with `{{PROJECT_NAME}}`, `{{PROJECT_DESCRIPTION}}` and `{{CHECK_COMMANDS}}` that `init.mjs` fills in, holding the hard rules and the workflow per issue. CODEOWNERS makes the owner its reviewer, and `reviewer.md` checks changes against it.
+
+**Conflicts.**
+
+- If a developer runs `bmad-project-context` after spawning, it adopts our `CLAUDE.md` and moves its instructions into the `AGENTS.md` block. Refreshes then overwrite the block, so template text inside it is the project's from then on. That fits `CLAUDE.md` being seeded (project-owned after spawn).
+- Our CI agents must still see the rules. Claude Code reads `CLAUDE.md`, and `@AGENTS.md` imports the block. The follow-up issue verifies the import works in `claude-code-action`.
+
+**Verdict: integrate.**
+
+- `init.mjs` keeps seeding the rules, because the workflow-per-issue rules are what make the CI loop work.
+- The docs and the init output recommend running `bmad-project-context` once after spawning to adopt them into `AGENTS.md`, plus later refreshes and pitfalls.
+- The template does not write its own `AGENTS.md` block, because the block format and its verification are BMAD's.
+
+**Reason.** BMAD maintains the instruction file better than a one-time seed does: it verifies the block, refreshes it and records pitfalls. But it starts from what the user brings, and our seed is exactly that input.
+
+### Eval and cost reporting: `bmad-eval` and `telemetry.mjs`
+
+**What v7 provides.** `bmad-eval` evaluates a skill: quality, baseline, variant and trigger runs, each "in a clean room outside the project", with token and tool accounting per run and gitignored `.eval-results/` (`bmad-eval/SKILL.md:32`; *release notes*, Toolsmith module).
+
+**What we have.** `telemetry.mjs` reads the execution file of each CI agent run, reports cost per model, flags a budget overrun (ADR 0003) and uploads `telemetry.jsonl` as an artifact (`.github/workflows/claude.yml:77-103`).
+
+**Conflicts.** None. `bmad-eval` measures a skill offline before it is trusted. Our telemetry measures what real CI runs cost.
+
+**Verdict: keep.** **Reason:** different jobs. BMAD does not report the cost of a CI run.
+
+### Done versus merge
+
+**What v7 provides.** Builds stop at `built`. `done` and `dropped` are set only through Sofia, by a person or an orchestrator (`bmad-agent-dev/workflow.md:62`; `bmad-build-auto/help/unattended-builds.md`). `bmad-code-review` never changes a plan's status (`bmad-code-review/step-05-present.md`, Rules).
+
+**What we have.** "A human merges"; agents may not merge (`gh pr merge` is denied in `.claude/settings.json`).
+
+**Conflicts.** None. With the GitHub store, merging with `Closes #<nr>` closes the issue, which is `done` (see Tickets).
+
+**Verdict: keep** (matches). **Reason:** the same rule from both sides. Our deny rule enforces what BMAD only states.
+
 ## Guardrails
 
 ## v6 references
