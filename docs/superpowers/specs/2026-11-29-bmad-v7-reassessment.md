@@ -139,6 +139,36 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 
 **Reason.** Sofia's GitHub store does what `spec-to-issues` was going to do, and more. Our part, an issue mention starting an unattended build that ends in a human-merged PR, is a harness around it.
 
+### Model tiers (`core.models`) and the #10 router
+
+**What v7 provides.** `core.models` names four tiers: `quick`, `standard`, `deep` and an optional `router`, "for System-1 decisioning/routing" (`bmad/references/setup.md`, Models).
+
+- **Where tiers are set.** `bmad setup` offers them and saves them globally in `~/.bmad/config.toml` or in the project.
+- **How they resolve.** A higher config layer replaces a lower one per tier, and `[core.models.<harness>]` overrides per harness (Claude Code, Codex and so on). An empty `quick`, `deep` or `router` falls back to `standard`, and an empty `standard` means the session model (`bmad/scripts/config_utils.py:322-334`).
+- **How they are read.** `_bmad/scripts/resolve_config.py --resolve-models [--tier <t>]` returns the resolved list (lines 94-101, 190-192).
+- **The catalog.** It suggests Claude Haiku for `quick`, Claude Sonnet and Claude Opus for `standard`, Claude Fable for `deep`, and Jev and Gemini Decision for `router` (`bmad/assets/model-catalog.toml`).
+
+**No installed v7.0.0 skill reads a tier.** A search for `resolve-models`, `--tier` and `core.models` across `.agents/skills` finds only the `bmad` skill's own setup and scripts. The one other `--tier` hit is unrelated: `bmad-advanced-elicitation` uses it for method catalogs. The only model choice in a v7 skill is `bmad-deep-recon`'s own `subagent_models` (`bmad-deep-recon/customize.toml:93-98`). So the tiers are, for now, a place to record model preferences, and nothing in the method uses them. Rendering does not pick a model either: `bmad-build-auto` runs on the session model and its subagents inherit it.
+
+**What we have.**
+
+- ADR 0002 fixes a model per role: Opus for `claude-dev` and `fixer`, Sonnet for `qa-tester` and the CI review, Haiku for `triage`. Repository variables `DEV_MODEL` and `REVIEW_MODEL` pass `--model` (`docs/agentic/adr/0002-model-allocation.md`; `.github/workflows/claude.yml:42-63`).
+- The model is chosen per issue only by the opt-in `dev:deepseek` label (ADR 0007).
+- #10's spike 4 tests a per-issue router (Jev, Haiku, a triage rule) choosing Sonnet or Opus. Every router picked Opus on T1-T6 (`.superpowers/router-spike/HANDOFF.md`).
+
+**Conflicts.**
+
+- None today, because no v7 skill reads the tiers.
+- Once `triage`, `qa-tester` and `fixer` are replaced (Dev loop), most of ADR 0002's rows go: `bmad-build-auto` and its subagents run on the model the workflow passes to the session.
+- ADR 0002 must be rewritten for the integrated loop: `DEV_MODEL` for the build run, `REVIEW_MODEL` for the review job.
+
+**Verdict: replace the plan for our own router; keep the workflow-level model choice for now.**
+
+- If the template ever chooses a model per tier or per issue, it reads `core.models` (via `resolve_config.py --resolve-models`) instead of inventing its own config. A router step in `claude.yml` would read the `router` tier to decide `quick`/`standard`/`deep` and map that to `--model`.
+- Until then, `DEV_MODEL` and `REVIEW_MODEL` stay as they are. They are workflow wrapper, not something BMAD offers in CI.
+
+**Reason.** v7 now owns the vocabulary and the config for model tiers, including a router tier with Jev in its catalog. A separate template router config would duplicate it. v7 does not yet route anything itself, so there is nothing to integrate beyond reading its config.
+
 ## Guardrails
 
 ## v6 references
