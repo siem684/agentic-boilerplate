@@ -64,6 +64,47 @@ For several tickets, Amelia runs `bmad-build-auto` once per ready ticket. She ho
 
 **Reason.** `bmad-build-auto` is built for exactly the job `claude-dev` does: one ticket, unattended, from a harness. Under the verdict rule its plan, review and repair loop replace ours. What it leaves to the harness (push, PR, budget, turns, telemetry, merge) is the wrapper we keep.
 
+### Review: `reviewer` and the CI `review` job
+
+**What v7 provides.** `bmad-code-review` reviews a PR, branch, commit range or uncommitted work (`bmad-code-review/step-01-gather-context.md`, item 1).
+
+- **Lenses.** It runs review lenses as context-free subagents: `quick`, or by default `thorough`, which includes edge-case hunter and verification gap (`customize.toml`, `review = "thorough"`, `[[workflow.quick_lenses]]`, `review-prompts/`).
+- **Triage.** It verifies each finding against the code and sorts it into `decision-needed`, `patch`, `defer` or rejected, giving its reasons (`step-03-triage.md`, `step-04-route.md`).
+- **CI switches.** Three switches matter for CI (`SKILL.md`, `customize.toml`):
+  - `workflow.interactive=false` for "a bot, a CI job or another workflow". It never asks or halts, takes the branch diff against the default branch without confirming, and the printed listing becomes the deliverable (`step-01-gather-context.md`, `step-05-present.md`).
+  - `workflow.fixes=handoff`, a "no-code review". Instead of patching, it writes one Markdown block that a coding agent can fix from (`step-05-present.md`). With the default `fixes = "apply"` and `interactive=false`, it applies every patch finding itself, without asking.
+  - `handoff_delivery`, which says where that block goes; empty means the chat.
+- **Plan file.** Given a plan file, it reviews against that plan's acceptance criteria, writes the findings under `## Code Review` in the plan, and adds `defer` findings to `deferred-work.md` (`step-05-present.md`, sections 2-3).
+
+`bmad-review` (core tools) runs general lenses, including `adversarial` and `edge-case-hunter`, on code or documents (`bmad-review/customize.toml:108-119`). It replaces v6's `bmad-review-adversarial-general` and `bmad-review-edge-case-hunter`.
+
+**What we have.** The `review` job in `ci.yml` runs after `check` on `claude/` branches (`.github/workflows/ci.yml:32-107`):
+
+- It starts the `reviewer` agent in CI mode with `--max-turns 20`, a Sonnet default, and the read-only `--allowedTools "Read,Grep,Glob,Skill,Bash(gh pr view:*),…,Bash(gh pr comment:*),…"`.
+- It adds a post-hoc budget alert (`MAX_COST_USD_REVIEW`, default 1) and telemetry.
+- It counts earlier reviews in a workflow step (loop protection).
+
+The `reviewer` agent checks each acceptance criterion for a test and checks the CLAUDE.md hard rules and ADRs. It runs `bmad-code-review` and the two v6 review skills "where installed" and verifies their points itself. It posts one `<!-- claude-review -->` comment and asks `@claude` for one fix round only on the first review (`.claude/agents/reviewer.md`).
+
+**Conflicts.**
+
+- No `uv` in the job and no `Bash(uv run:*)` (see above).
+- The `--allowedTools` list has no subagent tool, but every `bmad-code-review` lens is "Launch a context-free subagent" (`customize.toml`). The lenses could not run in CI.
+- `bmad-code-review` writes the diff to a temp file outside the repository (`step-01-gather-context.md`, item 3). With `Bash(git diff:*)` only, the redirect may be refused; the follow-up issue verifies this.
+- In CI it must run as `interactive=false` with `fixes=handoff`. Otherwise it would patch the PR in the review job, which only has `contents: read`.
+- The two v6 skill names in `reviewer.md:22` no longer exist.
+- Our checks for the CLAUDE.md hard rules and the ADRs are not a v7 lens. v7's quick lens does read `AGENTS.md`/`CLAUDE.md` "at the repository root and in the directories the diff touches; those are the rules" (`customize.toml`, `[[workflow.quick_lenses]]`). Whether the thorough lenses also cover the rules, the follow-up issue checks.
+
+**Verdict: integrate.**
+
+- The `review` job stays the wrapper: trigger, `needs: [check]`, model variable, `--max-turns`, budget alert, telemetry and the review count.
+- The review itself becomes `bmad-code-review` with `interactive=false` and `fixes=handoff`, given the PR's plan file from `_bmad-output/` when the PR has one. The job adds `uv` and allows `uv run` and the subagent tool.
+- `reviewer.md` keeps only what v7 does not do: post one `<!-- claude-review -->` comment holding the handoff block, the loop protection (the `@claude` line on the first review only), and the CLAUDE.md hard-rule check, if the thorough lenses don't cover it.
+- The v6 second pass goes. `bmad-code-review`'s thorough set already holds edge-case hunter and verification gap.
+- Session mode (a person asks for a review) becomes plain `bmad-code-review` or `bmad-review`.
+
+**Reason.** `bmad-code-review` verifies and triages findings, which is what our reviewer did by hand around the v6 skills. Its handoff block is the input our one-round `@claude` fix needs. What it leaves to the harness (where the review is posted, how often a fix is requested, cost) is the wrapper.
+
 ## Guardrails
 
 ## v6 references
