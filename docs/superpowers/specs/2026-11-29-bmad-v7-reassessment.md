@@ -105,6 +105,40 @@ The `reviewer` agent checks each acceptance criterion for a test and checks the 
 
 **Reason.** `bmad-code-review` verifies and triages findings, which is what our reviewer did by hand around the v6 skills. Its handoff block is the input our one-round `@claude` fix needs. What it leaves to the harness (where the review is posted, how often a fix is requested, cost) is the wrapper.
 
+### Tickets and issue publishing
+
+**What v7 provides.** `bmad-agent-po` (Sofia) turns a brief, PRD or notes into a tree of programs, initiatives, epics and stories. The tree is Markdown files under the output folder, committed on the current branch; Sofia never pushes (`bmad-agent-po/references/board.md:3`; `config/repo-ticketing.toml`).
+
+The tree can be published to a tracker. The GitHub store maps it like this (`config/github-ticketing.toml`):
+
+- **Mapping.** An epic, story, spike or bug becomes an issue, and an initiative a milestone. Hierarchy uses sub-issues, prerequisites use blocked-by links, and type, status, `hitl`, `risk:*` and `P0`-`P3` use labels. `setup` creates the labels it needs and never recolours existing ones.
+- **Requirements.** It uses `gh` 2.94 or later, and the tickets' ids are the repo's issue numbers. The project picks the store in `_bmad/custom/ticketing-store-config.toml`.
+- **Publishing and sync.** Publishing records each issue number in the tree right away, so a rerun never files duplicates (*release notes*, Tickets). After each write, Sofia mirrors the tracker state back into the tree (`references/board.md:68`). On GitHub, `done` closes the issue (`github-ticketing.toml`, `write`).
+
+`bmad-build-auto` takes a ticket as `ticket <ref>`, and a ref can be a tracker id (`references/board.md:11`; `bmad-agent-dev/references/unattended.md:17`).
+
+**What we have.**
+
+- The workflow is issue-driven. A person writes an issue (templates in `.github/ISSUE_TEMPLATE/bug.md` and `feature.md`), mentions `@claude`, and the PR closes it with `Closes #<nr>` when a person merges it (`CLAUDE.md`, Workflow per issue).
+- `claude.yml` already allows `gh issue create`, `gh issue edit` and `gh label create` (`.github/workflows/claude.yml:75`).
+- #23's draft design adds a planned `spec-to-issues` skill: it reads BMAD v6 story files and creates one issue per story with a `Spec:` line (`../agentic-boilerplate-issue-23/docs/superpowers/specs/2026-11-29-spec-system-design.md`, Design).
+
+**Conflicts.**
+
+- Sofia writes and commits the tree in `_bmad-output/`, which the deny rules block (see Guardrails).
+- Publishing is planning work a person does locally with Sofia. It is not part of the CI run, so `claude.yml` needs no change for it.
+- The GitHub store needs `gh` 2.94+. GitHub-hosted runners and developer machines must have it; the follow-up issue states the minimum in the docs.
+- Merging with `Closes #<nr>` closes the issue. For the GitHub store that is the same as `done`, which matches "a human merges". The plan in the tree stays `built` until Sofia mirrors the closed issue on her next query. That is expected, not a conflict.
+
+**Verdict: integrate**, for the issue workflow, and **replace** for the planned `spec-to-issues`.
+
+- Under integrate, GitHub Issues stay the place where work starts and `@claude` stays the trigger. A project that plans with Sofia uses the GitHub store, so its stories arrive as issues. `claude-dev` then hands `bmad-build-auto` a `ticket <ref>` instead of loose text.
+- Hand-written issues keep working as free-text intent.
+- Our issue templates stay, for hand-written bugs and features.
+- Under replace, the planned `spec-to-issues` is dropped, because Sofia's publishing covers it, including sub-issues, blocked-by links and duplicate protection.
+
+**Reason.** Sofia's GitHub store does what `spec-to-issues` was going to do, and more. Our part, an issue mention starting an unattended build that ends in a human-merged PR, is a harness around it.
+
 ## Guardrails
 
 ## v6 references
