@@ -23,6 +23,47 @@ The owner decided that where BMAD and the template overlap, BMAD wins. BMAD is w
 
 ## Template parts
 
+Skill paths below are relative to `.agents/skills/`.
+
+**One fact applies to every v7 skill.** A v7 skill is not a prompt the agent reads directly. Its `SKILL.md` tells the agent to run `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" … --require-version 2`, follow the workflow that prints, and stop if `uv` is unavailable (`bmad-build-auto/SKILL.md`, `bmad-agent-dev/SKILL.md`, and the same in every skill). Rendering writes into `_bmad/render/`, which v7 keeps gitignored (*release notes*, Setup). Today neither CI workflow installs `uv`, and `claude.yml` does not allow `Bash(uv run:*)` in `--allowedTools` (`.github/workflows/claude.yml:75`). So **every BMAD skill our CI agents are told to use would stop at its first command under v7.** The hook allows the command itself: it mentions `_bmad/` but does not write through a redirect or a mutating command (`.claude/hooks/protect-paths.mjs:17-21`).
+
+### Dev loop: `claude-dev`, `triage`, `qa-tester`, `fixer`, `claude.yml`
+
+**What v7 provides.** `bmad-agent-dev` (Amelia) coordinates four skills: `bmad-build` (one change with a person present), `bmad-build-auto` (one ticket with no person present), `bmad-code-review` and `bmad-walkthrough` (`bmad-agent-dev/workflow.md:3`). `bmad-build-auto` is "an internal single-ticket worker for teams building their own custom factory or unattended loop harness" (`bmad-build-auto/help/unattended-builds.md`). That is the role `claude-dev` plays in `claude.yml`. One invocation:
+
+- Takes its intent from a ticket of the tree or from free text, such as an issue body. It halts `blocked` with `unclear intent` when it cannot resolve the intent; it never asks (`step-01-clarify-and-route.md`, Intent check and item 2).
+- Requires a clean working tree and a branch that fits the intent (item 3). It names the plan after the issue number when there is one, for example `gh-47-fix-auth` (item 5).
+- Writes a plan with Given/When/Then acceptance criteria and a `## Verification` section to `{initiative_folder}/plan-<slug>.md`. The initiative folder defaults to the output folder, `_bmad-output/` (`step-01-clarify-and-route.md`, item 1 and item 5; `workflow.md`, READY FOR DEVELOPMENT STANDARD).
+- Implements in the session (`oneshot`, up to about 100 lines) or through a coding subagent (`full`). Subagents are mandatory: without them it halts `blocked` with `no subagents` (`customize.toml` `route_selection`; `workflow.md`, Subagents).
+- Runs the plan's verification commands and checks that every row of the edge-case matrix has a passing test (`step-03-implement.md:55-59`).
+- Reviews its own diff with lenses run as subagents (edge-case hunter, verification gap, intent alignment and others), triages the findings, patches and re-verifies. It stops after five review rounds (`customize.toml` `[[workflow.thorough_lenses]]`; `step-04-review.md`; `bmad-agent-dev/references/build.md:33`).
+- Commits locally and stops at status `built`. Only a person or an orchestrator marks `done` (`step-04-review.md:178`; `help/unattended-builds.md`, Post-run checks: "Commit is local only").
+- Records the outcome in the plan's frontmatter (`status`, `risk`, `followup_review_recommended`, `deferred`) and in `## Auto Run Result` (`workflow.md`, HALT; `help/unattended-builds.md`).
+- Can be customised from `_bmad/custom/bmad-build-auto.toml`, including `workflow.on_complete`, an instruction run as the last step (`customize.toml`).
+
+For several tickets, Amelia runs `bmad-build-auto` once per ready ticket. She honours the checkpoints a person set and stops when a checkpoint waits for a person (`bmad-agent-dev/references/unattended.md`). The separate module `bmad-loop` does this from a Python control loop in tmux. It is marked experimental and is meant for local overnight runs, not CI (`bmad/assets/modules.toml`, `code = "bmad-loop"`).
+
+**What we have.** In `claude.yml`, an `@claude` mention starts `claude-dev` with `--max-turns 40`, a post-hoc budget alert (`MAX_COST_USD`), a model choice per issue, `trim-skills` and telemetry (`.github/workflows/claude.yml`). `claude-dev` runs its own loop: `triage` turns the issue into acceptance criteria, `qa-tester` writes the failing test, `claude-dev` implements, `qa-tester` runs the self-check, at most 2 `fixer` rounds and at most 3 `QUESTION:` fixers, then a push and `gh pr create` (`.claude/agents/claude-dev.md`). It only names BMAD in passing: "use `bmad-agent-dev` and `bmad-build` where they fit" (line 11).
+
+**Conflicts.**
+
+- `bmad-build-auto` writes its plan, `deferred-work.md` and any result file into `_bmad-output/`. `permissions.deny` and the hook block Edit/Write there (`.claude/settings.json`, `.claude/hooks/protect-paths.mjs:10`). That stops a build at its first file.
+- CI has no `uv` and does not allow `uv run` (see above).
+- `bmad-build-auto` commits locally and does not push or open a PR. That part stays ours.
+- CLAUDE.md step 1 says to propose acceptance criteria and carry on; `bmad-build-auto` halts `blocked` on unclear intent instead. Under the verdict rule BMAD's behaviour wins. The wrapper turns the halt into a comment on the issue.
+- Loop limits differ: v7 allows up to five review rounds inside a run, our fixer allows 2. Our outer bounds (`--max-turns 40`, the budget alert) still cap the whole run. `--max-turns 40` may be too low for plan, implement and review with lens subagents; the follow-up issue measures this.
+- `bmad-build-auto` reviews its own diff, and the CI `review` job then reviews the PR again (see Review). That is two reviews per change. It is intentional: the second review runs with fresh context in CI.
+
+**Verdict: integrate.**
+
+- `claude.yml` stays the trigger and the wrapper: model choice, `--max-turns`, budget alert, `trim-skills`, telemetry, the overrun comment and "a human merges".
+- It gains a `uv` setup step and `Bash(uv run:*)` in `--allowedTools`.
+- `claude-dev` becomes a thin wrapper. It runs `bmad-build-auto` on the issue: on `ticket <ref>` when the issue was published from the tree, otherwise on the issue text. It then pushes and opens the PR with `Closes #<nr>`. On `blocked` it comments the reason from `## Auto Run Result` on the issue.
+- `triage`, `qa-tester` and `fixer` are replaced, because `bmad-build-auto` does acceptance criteria, test-first implementation, verification and the repair loop. `qa-tester` may survive only as the self-check runner, if the plan's `## Verification` does not reliably include the project's `--check` commands; the follow-up issue decides that.
+- `_bmad-output/` is opened to agents (see Guardrails).
+
+**Reason.** `bmad-build-auto` is built for exactly the job `claude-dev` does: one ticket, unattended, from a harness. Under the verdict rule its plan, review and repair loop replace ours. What it leaves to the harness (push, PR, budget, turns, telemetry, merge) is the wrapper we keep.
+
 ## Guardrails
 
 ## v6 references
