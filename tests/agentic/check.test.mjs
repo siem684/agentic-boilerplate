@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const INIT_SCRIPT = fileURLToPath(new URL("../../scripts/init.mjs", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../../scripts/check.mjs", import.meta.url));
 
 function spawned() {
-  const root = mkdtempSync(join(tmpdir(), "check-test-"));
+  const root = tempDir("check-test-");
   mkdirSync(join(root, ".github/workflows"), { recursive: true });
   writeFileSync(join(root, "CLAUDE.md"), "# {{PROJECT_NAME}}\n\n{{PROJECT_DESCRIPTION}}\n\nRun: {{CHECK_COMMANDS}}\n");
   writeFileSync(join(root, ".github/CODEOWNERS"), "/.github/ {{OWNER}}\n/docs/adr/ {{OWNER}}\n");
@@ -32,7 +32,6 @@ test("check fails and names the files that still contain placeholders", () => {
   assert.match(r.stdout, /CLAUDE\.md.*\{\{PROJECT_NAME\}\}/);
   assert.match(r.stdout, /CODEOWNERS/);
   assert.doesNotMatch(r.stdout, /README\.md/);
-  rmSync(root, { recursive: true });
 });
 
 test("check lists the secrets and variables to set, and passes placeholders after init", () => {
@@ -43,5 +42,4 @@ test("check lists the secrets and variables to set, and passes placeholders afte
   assert.match(r.stdout, /DEV_MODEL/);
   assert.match(r.stdout, /MAX_COST_USD_DEV/);
   assert.doesNotMatch(r.stdout, /placeholder.*CLAUDE\.md/i);
-  rmSync(root, { recursive: true });
 });

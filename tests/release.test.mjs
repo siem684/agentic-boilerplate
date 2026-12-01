@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { tempDir } from "./agentic/helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/release.mjs", import.meta.url));
 
@@ -26,7 +26,7 @@ function git(root, ...a) {
 }
 
 function setup(changelog = GOOD, { commit = true, templateVersion = "0.1.0" } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "release-test-"));
+  const root = tempDir("release-test-");
   git(root, "init", "-q");
   git(root, "config", "user.email", "t@example.com");
   git(root, "config", "user.name", "t");
@@ -145,7 +145,7 @@ test("--dry-run validates but creates no tag", () => {
 });
 
 test("fails clearly outside a git repository", () => {
-  const root = mkdtempSync(join(tmpdir(), "release-nogit-"));
+  const root = tempDir("release-nogit-");
   writeFileSync(join(root, "CHANGELOG.md"), GOOD);
   const r = run(root, "0.1.0");
   assert.equal(r.status, 1);
@@ -161,7 +161,7 @@ function withoutPath(env, value) {
 
 test("fails clearly when git cannot be run", () => {
   const root = setup();
-  const empty = mkdtempSync(join(tmpdir(), "release-nopath-"));
+  const empty = tempDir("release-nopath-");
   const r = spawnSync(process.execPath, [SCRIPT, "--root", root, "0.1.0"], {
     encoding: "utf8",
     env: withoutPath(cleanEnv(root), empty),

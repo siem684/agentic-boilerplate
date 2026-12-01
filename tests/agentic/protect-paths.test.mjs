@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const HOOK = fileURLToPath(new URL("../../.claude/hooks/protect-paths.mjs", import.meta.url));
 const SETTINGS = fileURLToPath(new URL("../../.claude/settings.json", import.meta.url));
-const root = mkdtempSync(join(tmpdir(), "protect-paths-test-"));
+const root = tempDir("protect-paths-test-");
 
 const run = (tool_name, tool_input) =>
   spawnSync(process.execPath, [HOOK], {
@@ -95,5 +95,3 @@ test("settings.json runs the hook for every tool the hook understands", () => {
     assert.match(tool, matcher);
   }
 });
-
-test("cleanup", () => rmSync(root, { recursive: true, force: true }));
