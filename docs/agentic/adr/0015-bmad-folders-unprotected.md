@@ -11,7 +11,7 @@ ADR 0004 kept agents out of `_bmad/` and `_bmad-output/`. That fit BMAD v6, whos
 
 Under ADR 0004's rules none of these skills can run. The template's rule is that where BMAD and the template overlap, BMAD wins, and where BMAD needs to get past one of our guardrails, the guardrail changes (BMAD v7 reassessment, Guardrails).
 
-v7 also installs its skill files in `.agents/skills/`, and `.claude/skills/bmad*` only links to them when the install links rather than copies.
+v7 keeps its skill files outside these folders. The pinned install command (`-t claude-code`) writes them as real folders in `.claude/skills/`, as a trial install of 7.1.0 showed on 2026-12-01. An install that links instead keeps them in `.agents/skills/`, and `.claude/skills/bmad*` links to them.
 
 ## Decision
 - **`_bmad/` and `_bmad-output/` are removed from `permissions.deny` and from the `protect-paths` hook.** Agents may write all of `_bmad/`, not only `config.toml` and `custom/` (owner decision).

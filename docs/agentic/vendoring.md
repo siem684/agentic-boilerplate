@@ -11,14 +11,14 @@ Why not copy the files in: BMAD's installer writes project-specific config, so a
 
 `detect` is one rule or a list of rules, and a rule's `file` is one path or a list; the first file that matches gives the version. BMAD has two rules:
 
-- **v7:** `version` in `bmod-method/bmod.toml`, under `.agents/skills/` (default, linked install) or `.claude/skills/` (`--copy` install).
+- **v7:** `version` in `bmod-method/bmod.toml`, under `.claude/skills/` (the pinned `-t claude-code` install writes real folders there) or `.agents/skills/` (an install that links).
 - **v6:** `_bmad/_config/manifest.yaml`.
 
 In CI, `scripts/trim-skills.mjs` never removes `bmad`, `bmad-*` or `bmod-*` skills, linked or copied, whatever its keep list says, so BMAD's build and review skills stay available to CI jobs. When BMAD is installed it prints one line saying so.
 
 To see whether a newer version exists upstream, run `node scripts/staleness.mjs` (needs the network; it also covers the template and the GitHub Actions).
 
-`vendor.mjs` is read-only and offline. A human runs the install command, commits the result in the spawned project, and changes the pin in `vendor.json` when upgrading. Customisations of BMAD go in `_bmad/custom`. The agent must not install or upgrade (see ADR 0004 and `CLAUDE.md`).
+`vendor.mjs` is read-only and offline. A human runs the install command, commits the result in the spawned project, and changes the pin in `vendor.json` when upgrading. Customisations of BMAD go in `_bmad/custom`. The agent must not install or upgrade (see `CLAUDE.md`, Staying current).
 
 ## BMAD v7
 
@@ -26,7 +26,7 @@ To see whether a newer version exists upstream, run `node scripts/staleness.mjs`
 
 - **Node 22+** for the installer (`npx bmad-method`).
 - **`uv` with Python 3.11+** wherever a BMAD skill runs: your machine and both CI workflows (they install `uv` with `astral-sh/setup-uv`). Every v7 skill starts with `uv run` and stops if `uv` is missing. `node scripts/check.mjs` reports both when BMAD is installed.
-- **`--copy`** on Windows without symlink rights: the installer links skill folders by default and copies them with `--copy`.
+- **`--copy`** on Windows without symlink rights, for an install that would link skill folders: it copies them instead. The pinned command (`-t claude-code`) wrote real folders to `.claude/skills/` in a trial install of 7.1.0, so it needs no `--copy`.
 - **`gh` 2.94+**, only if you publish tickets with Sofia's (`bmad-agent-po`) GitHub store. CI does not publish, so it does not need it.
 
 **Install** with the command in `vendor.json` (`npx bmad-method@<pin> install -m method -t claude-code -y`). `-m method` installs the `core-tools` and `method` modules only; without it the installer adds modules whose skill descriptions cost context in every session. Then start Claude Code and say `bmad setup`.

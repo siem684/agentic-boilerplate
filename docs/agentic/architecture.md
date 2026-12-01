@@ -57,7 +57,7 @@ A third workflow, `template-ci.yml`, runs this template's own tests and exists o
 
 - **`CLAUDE.md`**: project rules, the per-issue workflow and the self-check commands. `init.mjs` fills in its placeholders when a project is spawned.
 - **`docs/adr/`**: your project's decisions. The template's own synced decisions are in `docs/agentic/adr/` (see [decisions](decisions.md)).
-- **graphify**: if `graphify-out/GRAPH_REPORT.md` exists, `claude-dev` reads it first and then reads only the files it points to ([ADR 0006](adr/0006-knowledge-graph.md)). graphify is installed per project, not shipped ([vendoring](vendoring.md)).
+- **graphify**: if `graphify-out/` exists, `CLAUDE.md`'s Knowledge graph section tells every session, the CI runs included, to use the graph first and then read only the files it points to ([ADR 0006](adr/0006-knowledge-graph.md)). `claude-dev` itself gives no graph instruction; `bmad-build-auto` gets it from `CLAUDE.md`. graphify is installed per project, not shipped ([vendoring](vendoring.md)).
 - **BMAD skills**: `bmad-build-auto` does the dev run and `bmad-code-review` the review. `scripts/trim-skills.mjs` removes other skills in CI to save context, but always keeps BMAD's (`bmad`, `bmad-*`, `bmod-*`), which need each other to resolve.
 - **Ticket tree**: a project that plans with Sofia (`bmad-agent-po`) publishes its stories as issues with her GitHub store. Sofia commits the tree in `_bmad-output/` but never pushes, so push it to the default branch after publishing. A CI run finds a ticket only in the tree on disk; when the tree is missing it builds from the issue text and says so in the PR.
 

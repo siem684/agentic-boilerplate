@@ -10,7 +10,7 @@ How to read the groups: **proven** means used in other projects; **prescribed, n
 
 | Component | Claim | Evidence |
 |---|---|---|
-| Agents | The earlier agent setup (a dev orchestrator with triage, test and fix subagents) is used in other projects. Since #30 the dev run is BMAD's `bmad-build-auto` behind a thin `claude-dev`, which is not exercised yet. | The owner's statement that they were used in other projects. Whether this covers each of the five agent files, including `reviewer`, is not recorded. |
+| Agents | The earlier agent setup (a dev orchestrator with triage, test and fix subagents) is used in other projects. Since #30 the dev run is BMAD's `bmad-build-auto` behind a thin `claude-dev`, which is not exercised yet. | The owner's statement that they were used in other projects. Whether this covered each of the earlier five agent files, including `reviewer`, is not recorded. |
 | Telemetry | Per-run cost and usage are recorded and visible. | The owner's statement, reviewed and confirmed by the owner on 2026-11-24. Budget caps are counted here as part of telemetry and guardrails. They alert after a run and do not stop spending ([ADR 0003](adr/0003-budget-cap-and-loop-limits.md)). |
 | Guardrails | Protected paths, deny rules, the hook and the human merge keep agents inside their lane ([ADR 0004](adr/0004-protected-paths.md)). | The owner's statement. The limits are in the [security model](security-model.md). |
 | ADR checking | Reviews check changes against the project's decisions in `docs/adr/`. | The owner's statement. |
