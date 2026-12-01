@@ -18,6 +18,7 @@ The owner decided that where BMAD and the template overlap, BMAD wins. BMAD is w
 ### Owner decisions on early findings
 
 - `.agents/` is not protected, and that is accepted. v7's skill files live there, while `.claude/skills/bmad-*` only links to them. Our dev agents are unlikely to edit other agents.
+- `_bmad/` and `_bmad-output/` are both unprotected. v7 skills write the output folder, and Sofia's store setup, `bmad setup` and `bmad-customize` edit `_bmad/config.toml` and `_bmad/custom/` through the agent (Guardrails). The owner chose to open all of `_bmad/` rather than only the config and custom files.
 - `trim-skills.mjs` keeps the BMAD skills in CI, which is right because they are installed to be used. It keeps them because v7 installs them as links, which the script skips ([trim-skills.mjs:27](../../../scripts/trim-skills.mjs)). It should log that it found BMAD installed.
 - `vendor.json` detection must recognise both a v6 and a v7 install and report which version is installed.
 
@@ -62,6 +63,7 @@ For several tickets, Amelia runs `bmad-build-auto` once per ready ticket. She ho
 - CI has no `uv` and does not allow `uv run` (see above).
 - `bmad-build-auto` commits locally and does not push or open a PR. That part stays ours.
 - CLAUDE.md step 1 says to propose acceptance criteria and carry on; `bmad-build-auto` halts `blocked` on unclear intent instead. Under the verdict rule BMAD's behaviour wins. The wrapper turns the halt into a comment on the issue.
+- CLAUDE.md step 2 and `reviewer.md:24` require the test to be written first. `bmad-build-auto` asks for no failing test first; after implementing, it requires a passing test for every row of the edge-case matrix and never edits a test to fit the code (`step-03-implement.md`, Matrix Test Audit). Under the verdict rule BMAD's behaviour wins: test-first goes, and "every acceptance criterion has a passing test" stays.
 - Loop limits differ: v7 allows up to five review rounds inside a run, our fixer allows 2. Our outer bounds (`--max-turns 40`, the budget alert) still cap the whole run. `--max-turns 40` may be too low for plan, implement and review with lens subagents; the follow-up issue measures this.
 - `bmad-build-auto` reviews its own diff, and the CI `review` job then reviews the PR again (see Review). That is two reviews per change. It is intentional: the second review runs with fresh context in CI.
 
@@ -70,7 +72,8 @@ For several tickets, Amelia runs `bmad-build-auto` once per ready ticket. She ho
 - `claude.yml` stays the trigger and the wrapper: model choice, `--max-turns`, budget alert, `trim-skills`, telemetry, the overrun comment and "a human merges".
 - It gains a `uv` setup step and `Bash(uv run:*)` in `--allowedTools`.
 - `claude-dev` becomes a thin wrapper. It runs `bmad-build-auto` on the issue: on `ticket <ref>` when the issue was published from the tree, otherwise on the issue text. It then pushes and opens the PR with `Closes #<nr>`. On `blocked` it comments the reason from `## Auto Run Result` on the issue.
-- `triage`, `qa-tester` and `fixer` are replaced, because `bmad-build-auto` does acceptance criteria, test-first implementation, verification and the repair loop. `qa-tester` may survive only as the self-check runner, if the plan's `## Verification` does not reliably include the project's `--check` commands; the follow-up issue decides that.
+- The review's one fix round (an `@claude` comment on a PR, which `claude.yml` already handles) runs `bmad-build-auto` on the PR's branch with the handoff block from the `<!-- claude-review -->` comment as free-text intent. `claude-dev` then pushes to that branch and opens no new PR; on `blocked` it comments on the PR. Pointing the build at the existing `built` plan would only start a fresh self-review (`step-01-clarify-and-route.md`, Intent check), and the CI review's findings are not in that plan, because the review job's writes are discarded (Review). The handoff block is made for this: "one Markdown block a coding agent can fix the findings from without redoing the review" (`bmad-code-review/step-05-present.md:72`). Loop protection holds: the fix push re-runs the review with `PREVIOUS_REVIEWS=1`, which does not mention `@claude`.
+- `triage`, `qa-tester` and `fixer` are replaced, because `bmad-build-auto` does acceptance criteria, implementation, verification (a passing test for every edge-case matrix row) and the repair loop. `qa-tester` may survive only as the self-check runner, if the plan's `## Verification` does not reliably include the project's `--check` commands; the follow-up issue decides that.
 - `_bmad-output/` is opened to agents (see Guardrails).
 
 **Reason.** `bmad-build-auto` is built for exactly the job `claude-dev` does: one ticket, unattended, from a harness. Under the verdict rule its plan, review and repair loop replace ours. What it leaves to the harness (push, PR, budget, turns, telemetry, merge) is the wrapper we keep.
@@ -101,7 +104,8 @@ The `reviewer` agent checks each acceptance criterion for a test and checks the 
 
 - No `uv` in the job and no `Bash(uv run:*)` (see above).
 - The `--allowedTools` list has no subagent tool, but every `bmad-code-review` lens is "Launch a context-free subagent" (`customize.toml`). The lenses could not run in CI.
-- `bmad-code-review` writes the diff to a temp file outside the repository (`step-01-gather-context.md`, item 3). With `Bash(git diff:*)` only, the redirect may be refused; the follow-up issue verifies this.
+- CI starts the reviewer with `--agent reviewer` (`.github/workflows/ci.yml:76`), so the agent's `tools: Read, Grep, Glob, Bash` line (`.claude/agents/reviewer.md:6`) sets the session's tools. It lacks the subagent tool (`Agent`), `Skill`, and the Write and Edit the review's own files need. Without subagents, `bmad-code-review` does not fall back: it writes each lens prompt to a file and halts for a person to paste findings back (`step-02-review.md:26`), a dead end in CI. `--allowedTools` already lists `Skill`, but the `tools:` line probably cuts it off, so today's CI reviewer may never have loaded `bmad-code-review`; the follow-up issue verifies this. In session mode a reviewer started as a subagent cannot start lens subagents of its own, which is why session reviews become plain `bmad-code-review` in the main session (Verdict).
+- `bmad-code-review` writes files on every run, also with `interactive=false`: the diff and the triage list to temp files outside the repository (`step-01-gather-context.md`, item 3; `step-03-triage.md:24`; later steps render the review from the triage file), and each `defer` finding to `deferred-work.md` in `_bmad-output/`, with or without a plan file (`step-05-present.md:42`). Given a plan file, it also appends a `## Code Review` block to the plan (`step-05-present.md:31`). The job's `--allowedTools` has no Write or Edit, and with `Bash(git diff:*)` only, the redirect may be refused. Leaving out the plan file does not make the review write-free.
 - In CI it must run as `interactive=false` with `fixes=handoff`. Otherwise it would patch the PR in the review job, which only has `contents: read`.
 - The two v6 skill names in `reviewer.md:22` no longer exist.
 - Our checks for the CLAUDE.md hard rules and the ADRs are not a v7 lens. v7's quick lens does read `AGENTS.md`/`CLAUDE.md` "at the repository root and in the directories the diff touches; those are the rules" (`customize.toml`, `[[workflow.quick_lenses]]`). Whether the thorough lenses also cover the rules, the follow-up issue checks.
@@ -109,7 +113,8 @@ The `reviewer` agent checks each acceptance criterion for a test and checks the 
 **Verdict: integrate.**
 
 - The `review` job stays the wrapper: trigger, `needs: [check]`, model variable, `--max-turns`, budget alert, telemetry and the review count.
-- The review itself becomes `bmad-code-review` with `interactive=false` and `fixes=handoff`, given the PR's plan file from `_bmad-output/` when the PR has one. The job adds `uv` and allows `uv run` and the subagent tool.
+- The review itself becomes `bmad-code-review` with `interactive=false` and `fixes=handoff`, given the PR's plan file from `_bmad-output/` when the PR has one, so it reviews against the plan's acceptance criteria. The job adds `uv` and allows `uv run` and the subagent tool.
+- The job allows Write and Edit for the review's own files (temp files, `deferred-work.md`, the plan's `## Code Review` block). They stay on the runner and are discarded with it. The job stays read-only towards GitHub: `permissions: contents: read` and no push in `--allowedTools`. Nothing is lost, because with `interactive=false` "the report text is the deliverable", holding everything the run wrote to files (`step-05-present.md:13`).
 - `reviewer.md` keeps only what v7 does not do: post one `<!-- claude-review -->` comment holding the handoff block, the loop protection (the `@claude` line on the first review only), and the CLAUDE.md hard-rule check, if the thorough lenses don't cover it.
 - The v6 second pass goes. `bmad-code-review`'s thorough set already holds edge-case hunter and verification gap.
 - Session mode (a person asks for a review) becomes plain `bmad-code-review` or `bmad-review`.
@@ -136,7 +141,7 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 
 **Conflicts.**
 
-- Sofia writes and commits the tree in `_bmad-output/`, which the deny rules block (see Guardrails).
+- Sofia writes and commits the tree in `_bmad-output/`, and her store setup writes `_bmad/custom/ticketing-store-config.toml`. The deny rules block both (see Guardrails).
 - Publishing is planning work a person does locally with Sofia. It is not part of the CI run, so `claude.yml` needs no change for it.
 - The GitHub store needs `gh` 2.94+. GitHub-hosted runners and developer machines must have it; the follow-up issue states the minimum in the docs.
 - Merging with `Closes #<nr>` closes the issue. For the GitHub store that is the same as `done`, which matches "a human merges". The plan in the tree stays `built` until Sofia mirrors the closed issue on her next query. That is expected, not a conflict.
@@ -262,7 +267,7 @@ None of these is provided by BMAD; the question is only what v7 changes for them
 
 | Guardrail | What v7 changes | Conflict | Verdict |
 |---|---|---|---|
-| **Protected paths: `permissions.deny`** (`.claude/settings.json`) and **the protect-paths hook** (`.claude/hooks/protect-paths.mjs`) | `bmad-build`, `bmad-build-auto`, `bmad-code-review` (with a plan) and Sofia all write into the output folder `_bmad-output/`: plans, `deferred-work.md`, result files, the ticket tree (Dev loop, Review, Tickets). Rendering writes `_bmad/render/` through a script. Skill files move to `.agents/skills/`. | Agents cannot write `_bmad-output/` with Edit/Write, so no v7 build or ticket skill can run under our rules. `_bmad/` writes happen through `uv run` scripts, which the hook allows (no redirect, no mutating command). | **Change.** Remove `_bmad-output/**` from the deny rules and the hook: under the verdict rule BMAD's working folder must be writable. `_bmad/` stays protected (config and customisations); `_bmad/custom/` stays project-owned and edited by people. `.agents/` stays unprotected (owner decision). Record this in a new ADR that supersedes the `_bmad-output/` part of ADR 0004, and update `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `architecture.md`, `decisions.md`, `security-model.md` and `tests/agentic/protect-paths.test.mjs`. |
+| **Protected paths: `permissions.deny`** (`.claude/settings.json`) and **the protect-paths hook** (`.claude/hooks/protect-paths.mjs`) | `bmad-build`, `bmad-build-auto`, `bmad-code-review` (with a plan) and Sofia all write into the output folder `_bmad-output/`: plans, `deferred-work.md`, result files, the ticket tree (Dev loop, Review, Tickets). Three skills edit `_bmad/` directly: Sofia's store setup writes `_bmad/custom/ticketing-store-config.toml` (`bmad-agent-po/references/store-setup.md`, step 2), `bmad setup` edits answers in `_bmad/config.toml` or `_bmad/custom/config.user.toml` (`bmad/references/setup.md`, Answers; `bmad/scripts/setup.py:177-178`), and `bmad-customize` writes `_bmad/custom/<skill>.toml` and `_bmad/custom/facilitate-templates/` (`bmad-customize/SKILL.md:8,82,103`). Rendering writes `_bmad/render/` through a script. Skill files move to `.agents/skills/`. | Agents cannot write `_bmad-output/` or `_bmad/` with Edit/Write, so no v7 build or ticket skill, no store setup, no setup answer and no customisation can run under our rules. Only the `uv run` script writes (`_bmad/render/`, `_bmad/scripts/`) get through the hook (no redirect, no mutating command). | **Change.** Remove both `_bmad/**` and `_bmad-output/**` from the deny rules and the hook: under the verdict rule BMAD's working folder and its config must be writable (owner decision: all of `_bmad/`, not only config and custom). `.agents/` stays unprotected (owner decision). Record this in a new ADR that supersedes the BMAD part of ADR 0004, and update `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `architecture.md`, `decisions.md`, `security-model.md` and `tests/agentic/protect-paths.test.mjs`. |
 | **CODEOWNERS** (`.github/CODEOWNERS`) | Nothing: it names `/.github/`, `/.claude/`, `/docs/adr/` and `/CLAUDE.md`, none of them v7 paths. | If `bmad-project-context` reduces `CLAUDE.md` to `@AGENTS.md`, the rules move to a file CODEOWNERS does not name. | **Keep**, and add `/AGENTS.md`. |
 | **File-ownership layers** (`layers.json`) | Skills live in `.agents/skills/`, plus `skills-lock.json` and `bmod-*` record skills. | The `vendored` layer misses them, so `sync.mjs` and the docs treat them as project files. | **Keep**, and add `.agents/skills/bmad*/**`, `.agents/skills/bmod-*/**`, `.claude/skills/bmod-*/**` and `skills-lock.json` to `vendored`. |
 | **Budget cap and loop limits** (ADR 0003) | `bmad-build-auto` has its own repair loop (up to five review rounds) and spawns lens subagents (Dev loop). | The inner limit changes from our 2 fixer rounds to BMAD's. The outer bounds (`--max-turns`, `timeout-minutes`, the post-hoc cost alert) still hold, but their defaults (40 turns, $5 dev, 20 turns and $1 review) were set for our loop. | **Keep**, as wrapper. ADR 0003's "2 fixer rounds" becomes "BMAD's review limit inside a run, one automated review round across runs". The defaults are re-measured on the first integrated runs. |
@@ -288,18 +293,18 @@ What v7 changes in the layout:
 |---|---|---|
 | `vendor.json` | pin `6.12.0`, npm package `bmad-method`, install `npx bmad-method@6.12.0 install`, detect `_bmad/_config/manifest.yaml` | Pin `7.0.0` with source GitHub `bmad-code-org/BMAD-METHOD` and install `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools#v7.0.0 --skill '*'` then `.../skills/method#v7.0.0`. Detect: `.agents/skills/bmod-method/bmod.toml`, pattern `version = "(…)"`; also recognise a v6 install by `_bmad/_config/manifest.yaml` (owner decision). See "BMAD pin and prerequisites". |
 | `layers.json` | `vendored`: `_bmad/**`, `.claude/skills/bmad-*/**`; `project`: `_bmad/custom/**`, `_bmad-output/**` | `_bmad/**`, `_bmad/custom/**` and `_bmad-output/**` unchanged. `vendored` gains `.agents/skills/bmad*/**`, `.agents/skills/bmod-*/**`, `.claude/skills/bmod-*/**` and `skills-lock.json`. |
-| `.claude/settings.json` | deny Edit/Write on `_bmad/**` and `_bmad-output/**` | `_bmad/**` unchanged. `_bmad-output/**` must change, because v7 build skills write there (see "Guardrails"). |
+| `.claude/settings.json` | deny Edit/Write on `_bmad/**` and `_bmad-output/**` | Both rules go: v7 build skills write `_bmad-output/`, and setup, store setup and `bmad-customize` edit `_bmad/` (see "Guardrails"). |
 | `.claude/hooks/protect-paths.mjs` | `_bmad/`, `_bmad-output/` (lines 9, 10, 18) | As `settings.json`. |
 | `.claude/agents/claude-dev.md` | `bmad-agent-dev`, `bmad-build` | Same names in v7. The verdict in "Template parts" decides what the agent becomes. |
 | `.claude/agents/qa-tester.md` | `bmad-qa-generate-e2e-tests` | Same name in v7. |
 | `.claude/agents/reviewer.md` | `_bmad/`, `bmad-code-review`, `bmad-review-adversarial-general`, `bmad-review-edge-case-hunter` | `bmad-code-review` same name. The other two are lenses of `bmad-review` in v7. `_bmad/` check unchanged. |
 | `.github/workflows/ci.yml`, `claude.yml` | `trim-skills.mjs` keep list `bmad-agent-dev bmad-build bmad-qa-generate-e2e-tests bmad-code-review` | Same names in v7. The list must also keep what those skills load: `bmad` (core tools), `bmod-core-tools`, `bmod-method`, and `bmad-build-auto`/`bmad-review` where the verdicts use them. With v7's links, `trim-skills` currently keeps everything anyway (owner decision above). |
 | `scripts/commands.json` | example `trim-skills.mjs bmad-agent-dev bmad-code-review` | Unchanged (an example only). |
-| `CLAUDE.md` | `_bmad/`, `_bmad-output/` as protected paths | Follows the `_bmad-output/` guardrail verdict. |
+| `CLAUDE.md` | `_bmad/`, `_bmad-output/` as protected paths | Follows the guardrail verdict: neither stays protected. |
 | `README.md` | protected paths (line 16), the layers table (`_bmad/`, `_bmad/custom`, lines 113-114) | Follows the guardrail verdict. The layers table adds `.agents/skills`. |
 | `CONTRIBUTING.md` | protected paths (line 22) | Follows the guardrail verdict. |
 | `docs/agentic/architecture.md` | the four BMAD skills (line 65), protected paths (73), layers table (82-83) | Skill names unchanged. Protected paths and layers as above. |
-| `docs/agentic/adr/0004-protected-paths.md` | `_bmad/`, `_bmad-output/` | Needs a new ADR or an amendment for the `_bmad-output/` change and the accepted unprotected `.agents/`. |
+| `docs/agentic/adr/0004-protected-paths.md` | `_bmad/`, `_bmad-output/` | Needs a new ADR or an amendment for unprotecting `_bmad/` and `_bmad-output/` and the accepted unprotected `.agents/`. |
 | `docs/agentic/decisions.md`, `security-model.md` | `_bmad/`, `_bmad-output/` | Follows the guardrail verdict. |
 | `docs/agentic/adr/0006-knowledge-graph.md` | `_bmad*` (graphify ignore) | Add `.agents/`, so graphify does not index the 3.3 MB of skills. |
 | `docs/agentic/vendoring.md` | customisations in `_bmad/custom` | Unchanged. Install text changes with `vendor.json`. |
@@ -319,7 +324,7 @@ What v7 changes in the layout:
   - v6.12 is maintained for bug fixes only (`npx bmad-method@6 install`, *release notes*).
 - **Why not right now.**
   - v7.0.0 is one day old, and its installer is not on npm yet.
-  - Moving the pin before the CI changes (uv, `uv run`, the subagent tool, the `_bmad-output/` guardrail) would break the BMAD skills our CI agents name today. v6 skills were plain Markdown; v7 skills stop without `uv` (Template parts).
+  - Moving the pin before the CI changes (uv, `uv run`, the subagent tool, the `_bmad/` and `_bmad-output/` guardrail) would break the BMAD skills our CI agents name today. v6 skills were plain Markdown; v7 skills stop without `uv` (Template parts).
   - The pin moves in the same release as the CI and guardrail work.
 - **Why only `core-tools` and `method`.**
   - The CI loop needs only these.
@@ -379,17 +384,16 @@ Drafts only. Nothing is filed until the owner has reviewed them. Order: A can sh
   - Given a skills folder holding linked `bmad-*` folders, `trim-skills.mjs` prints the BMAD line and removes no BMAD skill.
 - **Files.** `vendor.json` (`detect` holds two rules), `scripts/vendor.mjs`, `scripts/trim-skills.mjs`, `tests/agentic/vendor.test.mjs`, `tests/agentic/trim-skills.test.mjs`, `docs/agentic/vendoring.md`.
 
-### B. Let agents write BMAD's output folder
+### B. Let agents write BMAD's folders
 
 - **What.**
-  - Remove `_bmad-output/**` from `permissions.deny` and from the hook.
-  - Keep `_bmad/` protected.
-  - Record in a new ADR, which supersedes the `_bmad-output/` part of ADR 0004, that `_bmad-output/` is BMAD's working folder and that `.agents/` is left unprotected (owner decision).
+  - Remove `_bmad/**` and `_bmad-output/**` from `permissions.deny` and from the hook.
+  - Record in a new ADR, which supersedes the BMAD part of ADR 0004, that `_bmad-output/` is BMAD's working folder, that `_bmad/` holds config and customisations BMAD's skills edit through the agent, and that `.agents/` is left unprotected (owner decisions).
   - Add `/AGENTS.md` to CODEOWNERS.
-- **Why.** v7 build, review and ticket skills write plans, deferred work and the ticket tree into `_bmad-output/` (Guardrails).
+- **Why.** v7 build, review and ticket skills write plans, deferred work and the ticket tree into `_bmad-output/`. Sofia's store setup, `bmad setup` answers and `bmad-customize` edit `_bmad/config.toml` and `_bmad/custom/` (Guardrails).
 - **Acceptance criteria.**
-  - The hook allows Edit/Write to `_bmad-output/plan.md` and still blocks `_bmad/core.md`, `.claude/` and `.github/workflows/`.
-  - `settings.json` has no `_bmad-output` deny rule.
+  - The hook allows Edit/Write to `_bmad-output/plan.md`, `_bmad/config.toml` and `_bmad/custom/bmad-build-auto.toml`, and still blocks `.claude/` and `.github/workflows/`.
+  - `settings.json` has no `_bmad` or `_bmad-output` deny rule.
   - The ADR exists and ADR 0004 links it.
   - `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `architecture.md`, `decisions.md` and `security-model.md` name only the remaining protected paths.
 - **Files.** `.claude/settings.json`, `.claude/hooks/protect-paths.mjs`, `tests/agentic/protect-paths.test.mjs`, `.github/CODEOWNERS`, a new ADR in `docs/agentic/adr/`, and the docs listed. Protected paths: a human makes this change.
@@ -418,13 +422,16 @@ Drafts only. Nothing is filed until the owner has reviewed them. Order: A can sh
 
 - **What.**
   - `claude-dev` becomes a thin wrapper: run `bmad-build-auto` on the issue (`ticket <ref>` when published from the tree, otherwise the issue text), then push and `gh pr create` with `Closes #<nr>`. On `blocked`, comment the reason from `## Auto Run Result`.
+  - The PR fix round: on an `@claude` comment on a PR, `claude-dev` runs `bmad-build-auto` on the PR's branch with the handoff block from the `<!-- claude-review -->` comment as intent, pushes to that branch and opens no new PR (Dev loop verdict). `claude.yml` allows `gh pr view` if the action's PR context does not already hold the review comment.
   - Remove `triage`, `fixer` and, unless the plan's verification does not run the project's checks, `qa-tester`.
   - `claude.yml` allows `Bash(uv run:*)` and the subagent tool.
   - Rewrite ADR 0002 (models per run, not per role) and ADR 0003 (BMAD's inner review limit, our outer bounds).
-  - Update `CLAUDE.md`'s workflow per issue to match, including that unclear intent now halts instead of continuing on proposed criteria.
+  - Update `CLAUDE.md`'s workflow per issue to match, including that unclear intent now halts instead of continuing on proposed criteria, and that step 2 "Tests first" becomes "every acceptance criterion has a passing test".
 - **Why.** Dev loop verdict: integrate.
 - **Acceptance criteria.**
   - `tests/agents.test.mjs` and `workflow-agents.test.mjs` match the new agent set.
+  - `CLAUDE.md` no longer requires a failing test before the code.
+  - On a test PR, the first review's `@claude` line leads to a new commit on the same branch and no second PR.
   - A sample issue run in a test repository ends with a PR whose branch holds the `bmad-build-auto` plan in `_bmad-output/`, or with a `blocked` comment.
   - Telemetry records the run's cost, and `--max-turns` and the budget defaults are set from that run.
 - **Files.** `.claude/agents/*.md`, `.github/workflows/claude.yml`, `CLAUDE.md`, `docs/agentic/adr/0002-model-allocation.md`, `0003-budget-cap-and-loop-limits.md`, `docs/agentic/architecture.md`, tests. Protected paths: a human makes the agent and workflow changes.
@@ -433,15 +440,19 @@ Drafts only. Nothing is filed until the owner has reviewed them. Order: A can sh
 
 - **What.**
   - The `review` job runs `bmad-code-review` with `interactive=false` and `fixes=handoff`, on the PR, with the PR's plan file when there is one.
-  - It allows `uv run` and the subagent tool, and lets the diff be written to a temp file.
+  - It allows `uv run`, the subagent tool, and Write and Edit for the review's own files (temp files, `deferred-work.md`, the plan's `## Code Review` block). They are discarded with the runner; `contents: read` and no push keep the job read-only towards GitHub.
   - `reviewer.md` keeps posting one `<!-- claude-review -->` comment holding the handoff block, the first-review-only `@claude` line, and the CLAUDE.md hard-rule check if the thorough lenses don't cover it.
   - Drop the two v6 skill names.
+  - `reviewer.md`'s `tools:` line gains `Agent`, `Skill`, `Write` and `Edit`, matching `--allowedTools`, because `--agent reviewer` makes that line the session's tool set.
+  - `reviewer.md` drops the "was the test written before the code?" check and keeps "a criterion without a test is a finding" (Dev loop, test-first).
   - Re-measure `MAX_COST_USD_REVIEW` and `--max-turns 20` with the thorough lenses.
 - **Why.** Review verdict: integrate.
 - **Acceptance criteria.**
-  - `workflow-agents.test.mjs` checks the new allowed tools.
+  - `workflow-agents.test.mjs` checks the new allowed tools, both in `--allowedTools` and in `reviewer.md`'s `tools:` line.
+  - The test PR run's execution file shows the lens subagents ran.
   - On a test PR the job posts exactly one review comment with `decision-needed`/`patch`/`defer` findings and the loop-protection line.
   - The job never pushes a commit.
+  - The comment holds every finding the run wrote to files.
 - **Files.** `.github/workflows/ci.yml`, `.claude/agents/reviewer.md`, tests, `docs/agentic/architecture.md`. Protected paths: a human makes the agent and workflow changes.
 
 ### F. Recommend `bmad-project-context` after spawning
