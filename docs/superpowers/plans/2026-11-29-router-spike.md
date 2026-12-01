@@ -41,7 +41,7 @@
 
 **Interfaces:**
 - Produces, in `config.mjs`:
-  - `CLAUDE`, `NISSIMO`, `REPO`, `SBX_ROOT`, `HARNESS`: copied from spike 3.
+  - `CLAUDE`, `SITE`, `REPO`, `SBX_ROOT`, `HARNESS`: copied from spike 3.
   - `RESULTS4 = join(SBX_ROOT, "results-spike4")`, `BUDGET = 45`, `PREFLIGHT_SPENT = 16.49`.
   - `TASKS`: `{ T1: { nr, fork, a, overlay? }, …, T6 }`, filled from the handoff mapping and spike 3's `ISSUES`. T7–T12 are added in Task 6.
   - `ledger(entry: {kind, task, cost_usd, typesafe?: boolean})`: appends one line to `RESULTS4/ledger.jsonl`.
