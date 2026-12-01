@@ -6,7 +6,10 @@
       "version": "6.12.0",
       "source": { "type": "npm", "package": "bmad-method" },
       "install": "npx bmad-method@6.12.0 install   (choose the claude-code IDE)",
-      "detect": { "file": "_bmad/_config/manifest.yaml", "pattern": "installation:\\s*\\n\\s*version:\\s*(\\S+)" }
+      "detect": [
+        { "file": [".agents/skills/bmod-method/bmod.toml", ".claude/skills/bmod-method/bmod.toml"], "pattern": "(?:^|\\n)version\\s*=\\s*\"([^\"]+)\"" },
+        { "file": "_bmad/_config/manifest.yaml", "pattern": "installation:\\s*\\n\\s*version:\\s*(\\S+)" }
+      ]
     },
     "graphify": {
       "version": "0.9.1",

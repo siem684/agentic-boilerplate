@@ -24,8 +24,16 @@ if (!keep.size) {
 const skills = join(root, ".claude", "skills");
 if (!existsSync(skills)) process.exit(0);
 
-for (const entry of readdirSync(skills, { withFileTypes: true })) {
-  if (!entry.isDirectory() || keep.has(entry.name)) continue;
+// BMAD skills are never trimmed, linked or copied (`--copy` makes them real folders):
+// whatever the keep list says, so BMAD's build and review skills stay available to CI jobs.
+const isBmad = (name) => /^bmad(-|$)|^bmod-/.test(name);
+const entries = readdirSync(skills, { withFileTypes: true });
+if (existsSync(join(root, "_bmad")) || entries.some((e) => isBmad(e.name))) {
+  console.log("BMAD is installed: its bmad, bmad-* and bmod-* skills are kept");
+}
+
+for (const entry of entries) {
+  if (!entry.isDirectory() || keep.has(entry.name) || isBmad(entry.name)) continue;
   const rel = `.claude/skills/${entry.name}`;
   const files = spawnSync("git", ["ls-files", "-z", "--", rel], { cwd: root, encoding: "utf8" }).stdout ?? "";
   const list = files.split("\0").filter(Boolean);
