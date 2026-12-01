@@ -57,6 +57,22 @@ test("claude.yml allows what bmad-build-auto needs: uv run, subagents, skills an
   assert.ok(!tools.some((t) => /merge/.test(t)), "no merge command");
 });
 
+// #31: --agent reviewer makes reviewer.md's tools: line the session's tool set, so it must match --allowedTools.
+test("the CI review allows what bmad-code-review needs, in ci.yml and in reviewer.md's tools line", () => {
+  const tools = allowedTools("ci.yml");
+  for (const t of ["Agent", "Skill", "Write", "Edit", "Bash(uv run:*)"]) {
+    assert.ok(tools.includes(t), `ci.yml --allowedTools lacks ${t}`);
+  }
+  assert.ok(!tools.some((t) => /git push|merge/.test(t)), "the review job never pushes or merges");
+  const frontmatter = readFileSync(`${AGENTS}reviewer.md`, "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
+  const line = frontmatter.match(/^tools:\s*(.+)$/m);
+  assert.ok(line, "reviewer.md has no tools: line");
+  const agentTools = line[1].split(",").map((t) => t.trim());
+  for (const t of ["Read", "Grep", "Glob", "Bash", "Agent", "Skill", "Write", "Edit"]) {
+    assert.ok(agentTools.includes(t), `reviewer.md tools: lacks ${t}`);
+  }
+});
+
 test("every claude-code-action step in a workflow starts an agent defined in .claude/agents/", () => {
   for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
     for (const step of actionSteps(readFileSync(WORKFLOWS + file, "utf8"))) {

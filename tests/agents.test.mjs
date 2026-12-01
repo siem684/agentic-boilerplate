@@ -78,7 +78,7 @@ test("the CI review job runs the reviewer agent and keeps the model override", (
 
 test("the review standard is written once, in reviewer.md, not again in ci.yml", () => {
   const reviewer = agent("reviewer");
-  for (const needle of [MARKER, "PREVIOUS_REVIEWS", "@claude please fix the blocking findings above", "## Blocking", "## Suggestions"]) {
+  for (const needle of [MARKER, "PREVIOUS_REVIEWS", "@claude please fix the blocking findings above", "## Findings", "## Handoff"]) {
     assert.ok(reviewer.includes(needle), `reviewer.md must contain: ${needle}`);
   }
   assert.doesNotMatch(reviewer, /Reply with JSON only/);
@@ -86,6 +86,30 @@ test("the review standard is written once, in reviewer.md, not again in ci.yml",
   assert.ok(ciYml.includes(MARKER), "ci.yml counts earlier reviews by the marker");
   assert.doesNotMatch(ciYml, /independent code reviewer/i, "the review rules must not be repeated in the workflow prompt");
   assert.doesNotMatch(ciYml, /"Blocking" and "Suggestions"/);
+});
+
+// #31: the review runs bmad-code-review, which writes its own files; the reviewer edits no project files.
+test("reviewer.md limits Write and Edit to the review's own files and no longer calls itself read-only", () => {
+  const text = agent("reviewer");
+  const description = text.match(/^description:\s*(.+)$/m)[1];
+  assert.doesNotMatch(text, /You never edit files/);
+  assert.doesNotMatch(description, /read-only/i);
+  assert.match(text, /edit no project files/i);
+  assert.match(text, /Write and Edit only for the review's own files/i);
+  assert.match(text, /`_bmad-output\/`/);
+  assert.match(text, /temp files/i);
+});
+
+test("reviewer.md runs bmad-code-review non-interactively with a handoff, and keeps the test rule without test-first", () => {
+  const text = agent("reviewer");
+  assert.match(text, /bmad-code-review/);
+  assert.match(text, /interactive=false/);
+  assert.match(text, /fixes=handoff/);
+  assert.match(text, /plan file/i);
+  assert.doesNotMatch(text, /bmad-review-adversarial-general|bmad-review-edge-case-hunter/, "v6 skill names are gone");
+  assert.doesNotMatch(text, /written before the code/i);
+  assert.match(text, /A criterion without a test is a finding/);
+  for (const kind of ["decision-needed", "patch", "defer"]) assert.match(text, new RegExp(`\`${kind}\``), kind);
 });
 
 test("reviewer.md says in its frontmatter that --model overrides its model", () => {

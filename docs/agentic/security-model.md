@@ -41,7 +41,7 @@ The supported model for someone outside the maintainers is to work from a **fork
 | Turn and time limits | Bound one run. | Do not bound the number of runs. |
 | Budget alert | Reports an overrun after the run. | Does not stop anything. |
 | Review loop count | The workflow counts earlier reviews, so the model cannot loop itself. | One automated fix round is allowed by design. |
-| Independent review | The review job reads the PR without editing files. | A model's opinion, not a gate. |
+| Independent review | The review job runs `bmad-code-review` on the PR and edits no project files. It writes only the review's own files, which stay on the runner; with `contents: read` and no push it cannot change the PR. | A model's opinion, not a gate. |
 
 ## Known gaps
 
