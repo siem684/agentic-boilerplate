@@ -1,9 +1,11 @@
 # 0004. Protected paths
 
-- Status: accepted
+- Status: accepted. The BMAD part is superseded by [ADR 0015](0015-bmad-folders-unprotected.md).
 
 ## Decision
-The agent may not edit `_bmad/`, `_bmad-output/`, `.claude/` or `.github/workflows/`. Projects add their own paths (for example test snapshot baselines) to the list. Enforced twice: `permissions.deny` in `.claude/settings.json` and a PreToolUse hook (`.claude/hooks/protect-paths.mjs`, exit code 2). `CODEOWNERS` requires owner review for `.github/`, `.claude/`, `docs/adr/` and `CLAUDE.md`. Merging is done by a human only.
+The agent may not edit `.claude/` or `.github/workflows/`. Projects add their own paths (for example test snapshot baselines) to the list. Enforced twice: `permissions.deny` in `.claude/settings.json` and a PreToolUse hook (`.claude/hooks/protect-paths.mjs`, exit code 2). `CODEOWNERS` requires owner review for `.github/`, `.claude/`, `docs/adr/` and `CLAUDE.md`, and since ADR 0015 for `AGENTS.md`, `_bmad/config.toml` and `_bmad/custom/`. Merging is done by a human only.
+
+Until ADR 0015, `_bmad/` and `_bmad-output/` were protected too. BMAD v7 writes them through the agent, so they no longer are.
 
 ## Consequences
 - Changes to these paths are made by a human, outside issue work.

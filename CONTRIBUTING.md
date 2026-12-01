@@ -19,7 +19,7 @@ This is a template for software projects in which AI coding agents (Claude Code,
 ## Rules
 
 - **Tests.** Node 22. Run `node --test "tests/**/*.test.mjs"` and keep it green. New behaviour gets a test that failed before the change; put it next to the existing ones.
-- **Protected paths** (`_bmad/`, `_bmad-output/`, `.claude/`, `.github/workflows/`) are changed by the owner only, because an agent must not be able to rewrite its own rules. A PR that touches them needs the owner to make or approve the change.
+- **Protected paths** (`.claude/`, `.github/workflows/`) are changed by the owner only, because an agent must not be able to rewrite its own rules. A PR that touches them needs the owner to make or approve the change.
 - **Changelog.** User-visible changes get an entry under `Unreleased` in `CHANGELOG.md`, grouped by layer, with an **Action required** line ("none" if spawned projects need to do nothing). The version is chosen by the owner at release time, by the bump rule in ADR 0008. The three ADRs about the template itself (0008 to 0010) are in `docs/template/adr/`; the ADRs every project gets are in `docs/agentic/adr/`.
 - **No personal data**, real or realistic, in code, tests, fixtures or PR text.
 - **No secrets** in any file.

@@ -70,6 +70,12 @@ test("vendoring.md lists BMAD v7's prerequisites and says to update BMAD through
   assert.match(text, /vendor\.json/);
 });
 
+test("ADR 0015 (BMAD's folders unprotected) exists and ADR 0004 links it", () => {
+  const adr = readdirSync(`${root}docs/agentic/adr`).find((f) => f.startsWith("0015-"));
+  assert.ok(adr, "docs/agentic/adr/0015-*.md is missing");
+  assert.ok(read("docs/agentic/adr/0004-protected-paths.md").includes(`(${adr})`), "ADR 0004 does not link ADR 0015");
+});
+
 test("security-model.md states the spend model", () => {
   assert.ok(existsSync(`${root}docs/agentic/security-model.md`), "docs/agentic/security-model.md is missing");
   const text = read("docs/agentic/security-model.md");

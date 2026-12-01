@@ -3,3 +3,9 @@
 /.claude/        {{OWNER}}
 /docs/adr/       {{OWNER}}
 /CLAUDE.md       {{OWNER}}
+/AGENTS.md       {{OWNER}}
+# Agents may write BMAD's config and customisations, but these change how BMAD's
+# own skills build and review, so the owner reviews them (ADR 0015).
+# _bmad-output/ is BMAD's working folder and has no owner.
+/_bmad/config.toml  {{OWNER}}
+/_bmad/custom/      {{OWNER}}

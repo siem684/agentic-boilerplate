@@ -33,9 +33,9 @@ The supported model for someone outside the maintainers is to work from a **fork
 
 | Control | What it does | Limit |
 |---|---|---|
-| Protected paths: `permissions.deny` plus the `protect-paths` hook | File tools cannot edit `_bmad/`, `_bmad-output/`, `.claude/` or `.github/workflows/` ([ADR 0004](adr/0004-protected-paths.md)). | Bash is checked by pattern only; see known gaps. |
+| Protected paths: `permissions.deny` plus the `protect-paths` hook | File tools cannot edit `.claude/` or `.github/workflows/` ([ADR 0004](adr/0004-protected-paths.md)). | Bash is checked by pattern only; see known gaps. BMAD's `_bmad/` and `_bmad-output/` are writable on purpose ([ADR 0015](adr/0015-bmad-folders-unprotected.md)). |
 | No merge; force-push denied in common forms | No merge command is in the `--allowedTools` lists, and `settings.json` denies `gh pr merge`, `git push --force…` and `git push -f…`. | `git push` is allowed, and the deny rules match only those prefixes: `git push origin main --force` or `git push origin +main` are not caught. See known gaps. |
-| `CODEOWNERS` | Makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/` and `CLAUDE.md`. | Advisory without branch protection. |
+| `CODEOWNERS` | Makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/`, `CLAUDE.md`, `AGENTS.md`, `_bmad/config.toml` and `_bmad/custom/`. | Advisory without branch protection. |
 | Actions pinned by commit SHA | A moved tag cannot change what runs. | Upgrades are manual (`node scripts/staleness.mjs` reports them). |
 | Trimmed skills in CI | Only four BMAD skills are loaded: less context, fewer surprises. | Not a security boundary. |
 | Turn and time limits | Bound one run. | Do not bound the number of runs. |
@@ -47,6 +47,7 @@ The supported model for someone outside the maintainers is to work from a **fork
 
 - **Write access is trust in the key.** See above. There is no per-user or per-day limit in the template.
 - **Budget caps alert after the fact.** A run can cost more than the cap before anyone is told ([ADR 0003](adr/0003-budget-cap-and-loop-limits.md)).
+- **Agents can change BMAD's config and customisations.** `_bmad/custom/` can change how BMAD's skills build and review. `CODEOWNERS` names these files, but it is advisory without branch protection, so this relies on the owner reading such PRs ([ADR 0015](adr/0015-bmad-folders-unprotected.md)).
 - **The Bash hook is best effort.** It catches the obvious ways to write to a protected path, not writes through an interpreter or a path assembled at run time ([ADR 0004](adr/0004-protected-paths.md)).
 - **`scripts/` is not protected.** An agent can edit the scripts that run in CI ([ADR 0004](adr/0004-protected-paths.md)).
 - **Force-push is denied only by prefix.** See the controls table. With no branch protection the default branch can be rewritten by a push the deny rules do not match.

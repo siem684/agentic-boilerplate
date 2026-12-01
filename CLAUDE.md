@@ -9,7 +9,7 @@ Code, comments, commits, PR text and docs are in English.
 
 ## Hard rules
 - Keep diffs small and focused on the issue.
-- Do not edit `_bmad/`, `_bmad-output/`, `.claude/` or `.github/workflows/`. These are protected paths; only a human changes them.
+- Do not edit `.claude/` or `.github/workflows/`. These are protected paths; only a human changes them. BMAD's `_bmad/` and `_bmad-output/` are not protected: BMAD's skills write them.
 - No real personal data in code, tests, fixtures or PR text.
 - Never commit secrets. Keys live in repository secrets, not in files.
 - Architecture decisions are recorded in `docs/adr/`. The template's own decisions (agent setup, guardrails) are in `docs/agentic/adr/`; "ADR 000x" in agent and workflow files refers to those.

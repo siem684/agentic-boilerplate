@@ -70,7 +70,7 @@ Each job ends with `scripts/telemetry.mjs`, which reads the action's execution f
 
 ## Guardrails
 
-`permissions.deny` in `.claude/settings.json` and the `protect-paths` hook keep agents out of `_bmad/`, `_bmad-output/`, `.claude/` and `.github/workflows/`; `CODEOWNERS` makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/` and `CLAUDE.md` (not of `_bmad/` or `_bmad-output/`) ([ADR 0004](adr/0004-protected-paths.md)). The limits of these controls are in the [security model](security-model.md).
+`permissions.deny` in `.claude/settings.json` and the `protect-paths` hook keep agents out of `.claude/` and `.github/workflows/`; `CODEOWNERS` makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/`, `CLAUDE.md`, `AGENTS.md`, `_bmad/config.toml` and `_bmad/custom/` ([ADR 0004](adr/0004-protected-paths.md)). BMAD's skills write `_bmad/` and `_bmad-output/`, so neither is protected, and `_bmad-output/` has no owner ([ADR 0015](adr/0015-bmad-folders-unprotected.md)). The limits of these controls are in the [security model](security-model.md).
 
 ## Layers and ownership
 
