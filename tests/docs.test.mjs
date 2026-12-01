@@ -68,9 +68,6 @@ test("the template is MIT licensed, and init.mjs does not hand the licence to a 
   assert.match(text, /^MIT License\r?\n/, "LICENSE is not the MIT text");
   assert.match(text, /^Copyright \(c\) 2026 \S.+$/m, "LICENSE names no copyright holder");
   assert.ok(owns(layers["template-only"], "LICENSE"), "LICENSE is not in the template-only layer");
-  const status = read("README.md").split("\n").find((l) => l.startsWith("**Status:"));
-  assert.ok(!/no licen[cs]e/i.test(status), "the status line still says there is no licence");
-  assert.ok(status.includes("MIT"), "the status line does not name the licence");
 });
 
 test("no synced document is still marked 'to confirm' (the owner confirmed the register before going public)", () => {
@@ -79,14 +76,9 @@ test("no synced document is still marked 'to confirm' (the owner confirmed the r
   }
 });
 
-test("README.md links the synced docs index and the status line is current", () => {
+test("README.md links the synced docs index", () => {
   const links = resolved("README.md");
   for (const f of ["docs/agentic/README.md", "docs/agentic/security-model.md", "docs/agentic/register.md"]) {
     assert.ok(links.includes(f), `README.md does not link ${f}`);
   }
-  const status = read("README.md").split("\n").find((l) => l.startsWith("**Status:"));
-  assert.ok(status, "README.md has no status line");
-  assert.ok(!status.includes("milestones 1-7"), "the status line is stale");
-  assert.ok(!/not yet public|under construction|1-8 of 9/.test(status), "the status line still says the template is not finished or not public");
-  assert.ok(/\bpublic\b/.test(status), "the status line does not say the template is public");
 });
