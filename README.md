@@ -1,8 +1,12 @@
 # agentic-boilerplate
 
-Template for agentic software projects: Claude Code agents, lean per-project context, BMAD, graphify, protected paths, cost alerts in CI, and documented decisions. The guardrails reduce mistakes and cost; they are not a sandbox, and the [security model](docs/agentic/security-model.md) lists where they stop.
+Template for agentic software projects: Claude Code agents, lean per-project context, BMAD, graphify, protected paths, cost alerts in CI, and documented decisions. The guardrails reduce mistakes, security leaks and cost; they are not a sandbox, and the [security model](docs/agentic/security-model.md) lists where they stop.
 
-**Status: v0.3.0 released, and the repository is public (all 9 milestones of the plan are built).** The design is in `docs/superpowers/specs/2026-11-23-boilerplate-design.md` (template repository only). Licence: MIT. What is proven and what is still a pilot is in the [register](docs/agentic/register.md).
+This is an opinionated view on agentic development and on what's important in an agentic development setup, be it a one man job or a project for one or more dev teams.
+
+- all
+
+Licence: MIT. What is proven and what is still a pilot is in the [register](docs/agentic/register.md).
 
 ## What you get
 
@@ -22,13 +26,13 @@ Agent runs started by `@claude` use your repository's own `ANTHROPIC_API_KEY`, a
    `node scripts/init.mjs --name "My App" --description "One line." --owner @your-github-username --check "npm test"`
    (rewrites `CLAUDE.md`, `.github/CODEOWNERS` and `.github/workflows/ci.yml`; safe to re-run).
 
-   | Flag            | What to fill in                                                                                              | Ends up in                                     |
-   | --------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-   | `--name`        | Project name, one line, at most 100 characters. Example: `"Invoice Tracker"`.                                | `CLAUDE.md` title                              |
-   | `--description` | What the project does, one line, at most 300 characters. The agent reads it as context.                       | `CLAUDE.md`, under the title                   |
-   | `--owner`       | Your GitHub handle (`@your-username`) or an org team (`@your-org/team-name`). `@me` does not work.            | `.github/CODEOWNERS`: who must review changes to protected paths and ADRs |
+   | Flag            | What to fill in                                                                                                                    | Ends up in                                                                                  |
+   | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+   | `--name`        | Project name, one line, at most 100 characters. Example: `"Invoice Tracker"`.                                                      | `CLAUDE.md` title                                                                           |
+   | `--description` | What the project does, one line, at most 300 characters. The agent reads it as context.                                            | `CLAUDE.md`, under the title                                                                |
+   | `--owner`       | Your GitHub handle (`@your-username`) or an org team (`@your-org/team-name`). `@me` does not work.                                 | `.github/CODEOWNERS`: who must review changes to protected paths and ADRs                   |
    | `--check`       | The command that proves the project is healthy. Examples: `"npm test"`, `"npm run lint && npm test"`, `"pytest"`, `"dotnet test"`. | `CLAUDE.md` (agent runs it before opening a PR) and `.github/workflows/ci.yml` (CI runs it) |
-   | `--offline`     | Optional. Skips the GitHub lookup that checks the owner exists.                                              |                                                |
+   | `--offline`     | Optional. Skips the GitHub lookup that checks the owner exists.                                                                    |                                                                                             |
 
    All four values are required and validated before anything is written; if one is invalid the script lists every problem and changes no files. The owner is looked up with `gh api` (a warning, not an error, if `gh` is unavailable). Pick `--check` carefully: it is not validated beyond being non-empty, so a wrong command only fails when CI or the agent runs it. To change a value later, edit the three files by hand; once the placeholders are gone, re-running `init.mjs` changes none of them and only repeats the lean step below.
 
@@ -103,10 +107,10 @@ A release is cut with `node scripts/release.mjs <x.y.z>` after bumping `template
 
 Every file belongs to one layer, listed in [layers.json](layers.json):
 
-| Layer                                                                                                | Owner                                                                                                         | Synced to spawned projects             |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Layer                                                                                                                  | Owner                                                                                                         | Synced to spawned projects             |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | agentic (`.claude/agents`, hooks, `settings.json`, `.github/workflows`, `scripts/`, `tests/agentic/`, `docs/agentic/`) | this template                                                                                                 | yes, by a human running `sync.mjs`     |
-| vendored (`_bmad/`, `bmad-*` and `graphify` skills)                                                  | upstream, version pinned in `vendor.json`, installed per project (see [vendoring](docs/agentic/vendoring.md)) | no, `vendor.mjs verify` checks the pin |
-| project (`src/`, `tests/` except `tests/agentic/`, `docs/adr/`, `_bmad/custom`, seeded `CLAUDE.md`/`README.md`)              | the spawned project                                                                                           | never                                  |
+| vendored (`_bmad/`, `bmad-*` and `graphify` skills)                                                                    | upstream, version pinned in `vendor.json`, installed per project (see [vendoring](docs/agentic/vendoring.md)) | no, `vendor.mjs verify` checks the pin |
+| project (`src/`, `tests/` except `tests/agentic/`, `docs/adr/`, `_bmad/custom`, seeded `CLAUDE.md`/`README.md`)        | the spawned project                                                                                           | never                                  |
 
 `CLAUDE.md` contains `{{PLACEHOLDERS}}` that `init.mjs` fills in. It also deletes the files that are about the template itself (the `template-only` layer in `layers.json`: the template's CI, changelog, design docs and release script). See ADR 0009 in `docs/template/adr/` of the template repository. The table leaves out the seeded files (copied once, then yours) and the template-only files; [architecture](docs/agentic/architecture.md#layers-and-ownership) lists all five groups.
