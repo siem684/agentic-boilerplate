@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/trim-skills.mjs", import.meta.url));
 
 function repoWithSkills(names) {
-  const root = mkdtempSync(join(tmpdir(), "trim-test-"));
+  const root = tempDir("trim-test-");
   const git = (...a) => assert.equal(spawnSync("git", a, { cwd: root, encoding: "utf8" }).status, 0);
   git("init", "-q");
   for (const n of names) {
@@ -75,7 +75,7 @@ test("does not mention BMAD when it is not installed", () => {
 });
 
 test("does nothing when there is no skills directory", () => {
-  const root = mkdtempSync(join(tmpdir(), "trim-empty-"));
+  const root = tempDir("trim-empty-");
   assert.equal(run(root, "bmad-build").status, 0);
 });
 

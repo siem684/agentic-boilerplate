@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { gitInit, snapshot, writeTree } from "./helpers/fixtures.mjs";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const INIT = fileURLToPath(new URL("../../scripts/init.mjs", import.meta.url));
 const SYNC = fileURLToPath(new URL("../../scripts/sync.mjs", import.meta.url));
@@ -14,7 +14,7 @@ const node = (script, ...args) => spawnSync(process.execPath, [script, ...args],
 // The real layers.json: its exclusions and seeded rules are what this test is about.
 const LAYERS = readFileSync(fileURLToPath(new URL("../../layers.json", import.meta.url)), "utf8");
 function template(version, files) {
-  const dir = mkdtempSync(join(tmpdir(), "sync-spawn-"));
+  const dir = tempDir("sync-spawn-");
   writeTree(dir, {
     "template.json": JSON.stringify({ version, repo: "acme/tpl" }),
     "layers.json": LAYERS,
@@ -37,7 +37,7 @@ test("spawn with init, work in the project, then sync from a template one versio
   });
 
   // The project is a copy of v1, initialised the documented way.
-  const project = mkdtempSync(join(tmpdir(), "sync-spawn-project-"));
+  const project = tempDir("sync-spawn-project-");
   writeTree(project, snapshot(v1));
   const init = node(INIT, "--root", project, "--name", "Demo", "--description", "A demo.", "--owner", "@acme", "--check", "npm test", "--offline");
   assert.equal(init.status, 0, init.stderr);

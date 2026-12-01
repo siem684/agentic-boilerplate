@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/lean.mjs", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("./fixtures/context-report.md", import.meta.url));
@@ -12,7 +12,7 @@ const LOCAL = join(".claude", "settings.local.json");
 
 // A project dir and a home dir with a fictional user setup: one enabled plugin.
 function setup() {
-  const base = mkdtempSync(join(tmpdir(), "lean-test-"));
+  const base = tempDir("lean-test-");
   const root = join(base, "project");
   const home = join(base, "home");
   mkdirSync(root);
@@ -37,7 +37,6 @@ test("--lean recommended writes the recommended file and prints what it turned o
   });
   for (const s of ["Gmail", "Google Calendar", "pptx", "Artifact", "CronCreate"]) assert.match(r.stdout, new RegExp(s));
   assert.match(r.stdout, /To change this, run: node scripts\/run\.mjs lean \(or delete \.claude\/settings\.local\.json\)/);
-  rmSync(t.base, { recursive: true });
 });
 
 test("--lean off writes nothing", () => {
@@ -45,7 +44,6 @@ test("--lean off writes nothing", () => {
   const r = run(t, "--lean", "off", "--inventory", FIXTURE);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(existsSync(local(t.root)), false);
-  rmSync(t.base, { recursive: true });
 });
 
 test("without a TTY and without --lean it skips and writes nothing", () => {
@@ -55,7 +53,6 @@ test("without a TTY and without --lean it skips and writes nothing", () => {
   assert.equal(r.stdout.trim().split("\n").length, 1);
   assert.match(r.stdout, /skipped/);
   assert.equal(existsSync(local(t.root)), false);
-  rmSync(t.base, { recursive: true });
 });
 
 test("second run with the same answers gives the same file", () => {
@@ -70,7 +67,6 @@ test("second run with the same answers gives the same file", () => {
   const s = JSON.parse(first);
   assert.deepEqual(s.env, { MY_VAR: "1" });
   assert.deepEqual(s.permissions.allow, ["Bash(npm test)"]);
-  rmSync(t.base, { recursive: true });
 });
 
 test("--lean recommended only adds; what the developer turned off stays off", () => {
@@ -88,7 +84,6 @@ test("--lean recommended only adds; what the developer turned off stays off", ()
   assert.deepEqual(s.deniedMcpServers, [{ serverName: "local-search" }]);
   assert.equal(s.disableClaudeAiConnectors, true);
   assert.doesNotMatch(r.stdout, /Turned back on/);
-  rmSync(t.base, { recursive: true });
 });
 
 test("a second run with nothing to change says so and does not claim to write", () => {
@@ -98,7 +93,6 @@ test("a second run with nothing to change says so and does not claim to write", 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /No changes; \.claude\/settings\.local\.json is up to date\./);
   assert.doesNotMatch(r.stdout, /Wrote/);
-  rmSync(t.base, { recursive: true });
 });
 
 test("invalid JSON in settings.local.json exits 2 and writes nothing", () => {
@@ -109,7 +103,6 @@ test("invalid JSON in settings.local.json exits 2 and writes nothing", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /settings\.local\.json/);
   assert.equal(readFileSync(local(t.root), "utf8"), "{ not json");
-  rmSync(t.base, { recursive: true });
 });
 
 test("unparseable /context output falls back to disk with a warning", () => {
@@ -122,7 +115,6 @@ test("unparseable /context output falls back to disk with a warning", () => {
   assert.match(r.stderr, /could not read \/context; claude\.ai connectors and account skills are not listed/);
   assert.match(r.stdout, /claude-in-chrome/);
   assert.deepEqual(JSON.parse(readFileSync(local(t.root), "utf8")).deniedMcpServers, [{ serverName: "claude-in-chrome" }]);
-  rmSync(t.base, { recursive: true });
 });
 
 test("without --home, CLAUDE_CONFIG_DIR is where the user setup is read from", () => {
@@ -138,7 +130,6 @@ test("without --home, CLAUDE_CONFIG_DIR is where the user setup is read from", (
   });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(readFileSync(local(t.root), "utf8")).deniedMcpServers, [{ serverName: "claude-in-chrome" }]);
-  rmSync(t.base, { recursive: true });
 });
 
 test("an unknown flag or --lean value exits 2", () => {
@@ -146,5 +137,4 @@ test("an unknown flag or --lean value exits 2", () => {
   assert.equal(run(t, "--bogus").status, 2);
   assert.equal(run(t, "--lean", "maybe").status, 2);
   assert.equal(existsSync(local(t.root)), false);
-  rmSync(t.base, { recursive: true });
 });

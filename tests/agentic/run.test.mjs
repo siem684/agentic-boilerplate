@@ -68,11 +68,11 @@ test("help with an unknown name exits 1 and shows the overview", () => {
 
 // --- dispatching ---
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { tempDir } from "./helpers/tmp.mjs";
 
 function vendorRoot() {
-  const root = mkdtempSync(join(tmpdir(), "run-test-"));
+  const root = tempDir("run-test-");
   writeFileSync(
     join(root, "vendor.json"),
     JSON.stringify({
@@ -132,7 +132,7 @@ test("--help after a command shows its help instead of running it", () => {
 });
 
 test("an entry without a script file exits 1 with a message", () => {
-  const dir = mkdtempSync(join(tmpdir(), "run-test-scripts-"));
+  const dir = tempDir("run-test-scripts-");
   mkdirSync(join(dir, "scripts"));
   for (const f of ["run.mjs", "commands.json"]) copyFileSync(SCRIPTS + f, join(dir, "scripts", f));
   const r = spawnSync(process.execPath, [join(dir, "scripts", "run.mjs"), "release"], { encoding: "utf8" });
@@ -142,7 +142,7 @@ test("an entry without a script file exits 1 with a message", () => {
 });
 
 function fixture(checkBody) {
-  const dir = mkdtempSync(join(tmpdir(), "run-test-fixture-"));
+  const dir = tempDir("run-test-fixture-");
   mkdirSync(join(dir, "scripts"));
   for (const f of ["run.mjs", "commands.json"]) copyFileSync(SCRIPTS + f, join(dir, "scripts", f));
   writeFileSync(join(dir, "scripts", "check.mjs"), checkBody);

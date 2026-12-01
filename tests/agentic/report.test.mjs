@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync } from "node:zlib";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/report.mjs", import.meta.url));
 const execFileP = promisify(execFile);
@@ -43,7 +44,7 @@ const lines = (...records) => records.map((r) => JSON.stringify(r)).join("\n") +
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-6, `${what}: ${actual} vs ${expected}`);
 
 function dir(files = {}) {
-  const d = mkdtempSync(join(tmpdir(), "report-test-"));
+  const d = tempDir("report-test-");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(join(d, name, ".."), { recursive: true });
     writeFileSync(join(d, name), content);

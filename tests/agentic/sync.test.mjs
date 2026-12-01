@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAYERS, gitCommitAll, gitInit, makeTar, snapshot, writeTree } from "./helpers/fixtures.mjs";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/sync.mjs", import.meta.url));
 const execFileP = promisify(execFile);
@@ -41,7 +41,7 @@ async function runSync(args, { env = {} } = {}) {
   }
 }
 
-const tmp = () => mkdtempSync(join(tmpdir(), "sync-test-"));
+const tmp = () => tempDir("sync-test-");
 const LOCK = { based_on: "0.1.0", repo: "acme/tpl" };
 function makeProject(files = {}, lock = LOCK) {
   const root = tmp();

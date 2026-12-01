@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/telemetry.mjs", import.meta.url));
 
 function run(content, env = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "telemetry-test-"));
+  const dir = tempDir("telemetry-test-");
   const file = join(dir, "exec.json");
   writeFileSync(file, content);
   return spawnSync(process.execPath, [SCRIPT, file, "dev"], {

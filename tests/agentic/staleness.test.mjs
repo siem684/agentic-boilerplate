@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./helpers/tmp.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/staleness.mjs", import.meta.url));
 const execFileP = promisify(execFile);
@@ -84,7 +84,7 @@ before(async () => {
 after(() => server.close());
 
 function project({ lock = { based_on: "0.1.0", repo: "acme/tpl" }, bmad = "6.12.0", extraWorkflow = "" } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "staleness-test-"));
+  const root = tempDir("staleness-test-");
   if (lock) writeFileSync(join(root, "boilerplate.lock"), JSON.stringify(lock));
   writeFileSync(
     join(root, "vendor.json"),
@@ -179,7 +179,6 @@ test("an outdated template is reported with the changelog entries between the ve
   assert.match(r.stdout, /Action required: review the hook\./);
   assert.doesNotMatch(r.stdout, /First release/, "the installed version's own entry is not a change");
   assert.doesNotMatch(r.stdout, /Not released yet/);
-  rmSync(root, { recursive: true });
 });
 
 test("the template report lists the changed agentic-layer files and a compare link", async () => {
@@ -192,7 +191,6 @@ test("the template report lists the changed agentic-layer files and a compare li
   assert.doesNotMatch(r.stdout, /docs\/adr\/0001\.md/, "project-owned");
   assert.doesNotMatch(r.stdout, /CHANGELOG\.md/);
   assert.match(r.stdout, /https:\/\/github\.com\/acme\/tpl\/compare\/v0\.1\.0\.\.\.v0\.3\.0/);
-  rmSync(root, { recursive: true });
 });
 
 test("outdated BMAD is reported with a link to where its changes are", async () => {
@@ -201,7 +199,6 @@ test("outdated BMAD is reported with a link to where its changes are", async () 
   const r = await run(root);
   assert.match(r.stdout, /bmad\s+6\.12\.0 -> 6\.13\.0\s+OUTDATED/);
   assert.match(r.stdout, /https:\/\/www\.npmjs\.com\/package\/bmad-method\?activeTab=versions/);
-  rmSync(root, { recursive: true });
 });
 
 test("a current component says so, and links to upstream releases when it has a repo", async () => {
@@ -209,7 +206,6 @@ test("a current component says so, and links to upstream releases when it has a 
   const root = project();
   const r = await run(root);
   assert.match(r.stdout, /graphify\s+0\.9\.1\s+up to date/);
-  rmSync(root, { recursive: true });
 });
 
 test("an outdated graphify links to the releases page of its repo", async () => {
@@ -219,7 +215,6 @@ test("an outdated graphify links to the releases page of its repo", async () => 
   const r = await run(root);
   assert.match(r.stdout, /graphify\s+0\.9\.1 -> 0\.10\.0\s+OUTDATED/);
   assert.match(r.stdout, /https:\/\/github\.com\/Graphify-Labs\/graphify\/releases/);
-  rmSync(root, { recursive: true });
 });
 
 test("GitHub Actions pinned by SHA are compared through their version comment, once each", async () => {
@@ -232,7 +227,6 @@ test("GitHub Actions pinned by SHA are compared through their version comment, o
   assert.match(r.stdout, /anthropics\/claude-code-action\s+v1\s+up to date/);
   assert.equal(r.stdout.match(/actions\/checkout\s/g).length, 1, "used in two workflows, reported once");
   assert.doesNotMatch(r.stdout, /local/, "local actions are not external dependencies");
-  rmSync(root, { recursive: true });
 });
 
 test("an action pinned by SHA without a version comment is noted, not compared", async () => {
@@ -240,7 +234,6 @@ test("an action pinned by SHA without a version comment is noted, not compared",
   const root = project();
   const r = await run(root);
   assert.match(r.stdout, /actions\/upload-artifact[^\n]*no version comment/);
-  rmSync(root, { recursive: true });
 });
 
 test("model IDs are not checked, and the report says where to look", async () => {
@@ -248,7 +241,6 @@ test("model IDs are not checked, and the report says where to look", async () =>
   const root = project();
   const r = await run(root);
   assert.match(r.stdout, /models[^\n]*ADR 0002/i);
-  rmSync(root, { recursive: true });
 });
 
 test("everything current: exit 0, and no changelog or compare request is made", async () => {
@@ -262,7 +254,6 @@ test("everything current: exit 0, and no changelog or compare request is made", 
   assert.match(r.stdout, /template\s+0\.1\.0\s+up to date/);
   assert.match(r.stdout, /Everything is up to date/);
   assert.equal(seen.filter((s) => /contents|compare/.test(s.path)).length, 0);
-  rmSync(root, { recursive: true });
 });
 
 test("the project is not modified", async () => {
@@ -271,7 +262,6 @@ test("the project is not modified", async () => {
   const before = snapshot(root);
   await run(root);
   assert.deepEqual(snapshot(root), before);
-  rmSync(root, { recursive: true });
 });
 
 test("a failing lookup is reported for that component only, and exits 2", async () => {
@@ -282,7 +272,6 @@ test("a failing lookup is reported for that component only, and exits 2", async 
   assert.equal(r.status, 2, "a failed check takes precedence over outdated");
   assert.match(r.stdout, /bmad\s+could not check/);
   assert.match(r.stdout, /template\s+0\.1\.0 -> 0\.3\.0\s+OUTDATED/, "the other components are still reported");
-  rmSync(root, { recursive: true });
 });
 
 test("offline: every component says it could not be checked, with no stack trace", async () => {
@@ -298,7 +287,6 @@ test("offline: every component says it could not be checked, with no stack trace
     assert.match(r.stdout, new RegExp(`${name}\\s+could not check`), name);
   }
   assert.doesNotMatch(r.stdout + r.stderr, /TypeError|\n\s+at /);
-  rmSync(root, { recursive: true });
 });
 
 test("a GitHub rate limit is explained, with the way out", async () => {
@@ -309,7 +297,6 @@ test("a GitHub rate limit is explained, with the way out", async () => {
   assert.equal(r.status, 2);
   assert.match(r.stdout, /rate limit/i);
   assert.match(r.stdout, /GH_TOKEN/);
-  rmSync(root, { recursive: true });
 });
 
 test("the GitHub token goes to the GitHub API and nowhere else", async () => {
@@ -321,13 +308,12 @@ test("the GitHub token goes to the GitHub API and nowhere else", async () => {
   assert.ok(gh.length > 0 && other.length > 0);
   assert.ok(gh.every((s) => s.auth === "Bearer s3cret"), "GitHub requests carry the token");
   assert.ok(other.every((s) => s.auth === undefined), "npm and PyPI requests do not");
-  rmSync(root, { recursive: true });
 });
 
 test("works anonymously when there is no token and no gh on the PATH", async () => {
   fresh();
   const root = project();
-  const empty = mkdtempSync(join(tmpdir(), "staleness-nopath-"));
+  const empty = tempDir("staleness-nopath-");
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "path" && !/^(GH|GITHUB)_TOKEN$/.test(k)));
   const r = await execFileP(process.execPath, [SCRIPT, "--root", root], {
     encoding: "utf8",
@@ -342,7 +328,6 @@ test("works anonymously when there is no token and no gh on the PATH", async () 
   assert.equal(r.code, 1, "outdated, not a crash");
   assert.match(r.stdout, /template\s+0\.1\.0 -> 0\.3\.0\s+OUTDATED/);
   assert.ok(seen.filter((s) => s.path.startsWith("/gh/")).every((s) => s.auth === undefined));
-  rmSync(root, { recursive: true });
 });
 
 test("without boilerplate.lock the template is untracked, which is not a failure", async () => {
@@ -353,7 +338,6 @@ test("without boilerplate.lock the template is untracked, which is not a failure
   const r = await run(root);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /template\s+no boilerplate\.lock/);
-  rmSync(root, { recursive: true });
 });
 
 test("in the template itself (template.json, no lock) the template line says so", async () => {
@@ -365,5 +349,4 @@ test("in the template itself (template.json, no lock) the template line says so"
   const r = await run(root);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /template\s+this is the template/);
-  rmSync(root, { recursive: true });
 });
