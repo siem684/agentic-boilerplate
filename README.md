@@ -1,11 +1,12 @@
 # agentic-boilerplate
 
-Template for agentic software projects: Claude Code agents, BMAD, graphify, protected paths, cost alerts in CI, and documented decisions. The guardrails reduce mistakes and cost; they are not a sandbox, and the [security model](docs/agentic/security-model.md) lists where they stop.
+Template for agentic software projects: Claude Code agents, lean per-project context, BMAD, graphify, protected paths, cost alerts in CI, and documented decisions. The guardrails reduce mistakes and cost; they are not a sandbox, and the [security model](docs/agentic/security-model.md) lists where they stop.
 
 **Status: v0.3.0 released, and the repository is public (all 9 milestones of the plan are built).** The design is in `docs/superpowers/specs/2026-11-23-boilerplate-design.md` (template repository only). Licence: MIT. What is proven and what is still a pilot is in the [register](docs/agentic/register.md).
 
 ## What you get
 
+- **Lean context**: your own plugins, claude.ai connectors, MCP servers, skills and built-in tools load in every session and cost context on every request, while most of them are not needed for code. `init.mjs` lets you switch them off for this project only, per item, with recommendations pre-ticked; your other projects keep your full setup. On one developer's setup this cut a one-line prompt from about 40k to 22.6k input tokens (44% less on every request). Run it again any time with `node scripts/run.mjs lean` ([lean settings](docs/agentic/lean-settings.md), [ADR 0011](docs/agentic/adr/0011-lean-per-project-settings.md)).
 - **Agents** in `.claude/agents/`: `claude-dev` runs a GitHub issue end to end and opens the PR; it calls `triage` (acceptance criteria), `qa-tester` (tests and self-check) and `fixer` (one failing check per fresh instance). `reviewer` reviews a PR, in a lighter mode when CI runs it.
 - **Workflows** in `.github/workflows/`: `claude.yml` starts the dev agent when an issue, comment or review mentions `@claude`. `ci.yml` runs your `--check` command and posts an independent review on each PR. Add the label `dev:deepseek` to an issue to run it on DeepSeek instead (a pilot, not yet verified; [ADR 0007](docs/agentic/adr/0007-model-agnostic-base-url.md)).
 - **Guardrails**: a `protect-paths` hook and permission denies stop agents from editing `_bmad/`, `_bmad-output/`, `.claude/` and `.github/workflows/` (exact for file tools, best effort for Bash); merge is not allowed and the common forms of force-push are denied (other spellings are not caught); CODEOWNERS makes you the reviewer for `.github/`, `.claude/`, `CLAUDE.md` and `docs/adr/` ([ADR 0004](docs/agentic/adr/0004-protected-paths.md)).
