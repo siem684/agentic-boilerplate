@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +37,41 @@ test("hides the deletions from git so the agent cannot stage them", () => {
   run(root, "bmad-build");
   const s = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
   assert.equal(s.stdout.trim(), "");
+});
+
+test("keeps linked BMAD skills and says so", () => {
+  const root = repoWithSkills(["other"]);
+  // A default BMAD v7 install links .claude/skills/<name> to .agents/skills/<name>.
+  for (const n of ["bmad", "bmad-review", "bmod-method"]) {
+    mkdirSync(join(root, ".agents/skills", n), { recursive: true });
+    writeFileSync(join(root, ".agents/skills", n, "SKILL.md"), n);
+    symlinkSync(join(root, ".agents/skills", n), join(root, ".claude/skills", n), "junction");
+  }
+  const r = run(root, "graphify");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /BMAD .*kept/);
+  for (const n of ["bmad", "bmad-review", "bmod-method"]) {
+    assert.equal(existsSync(join(root, ".claude/skills", n, "SKILL.md")), true, n);
+  }
+  assert.equal(existsSync(join(root, ".claude/skills/other")), false);
+});
+
+test("keeps copied BMAD skills that are off the keep list, but still trims other skills", () => {
+  // A --copy install makes the BMAD skills real folders.
+  const root = repoWithSkills(["bmad", "bmad-build-auto", "bmod-core-tools", "other"]);
+  const r = run(root, "graphify");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /BMAD .*kept/);
+  for (const n of ["bmad", "bmad-build-auto", "bmod-core-tools"]) {
+    assert.equal(existsSync(join(root, ".claude/skills", n)), true, n);
+  }
+  assert.equal(existsSync(join(root, ".claude/skills/other")), false);
+});
+
+test("does not mention BMAD when it is not installed", () => {
+  const root = repoWithSkills(["graphify", "other"]);
+  const r = run(root, "graphify");
+  assert.doesNotMatch(r.stdout, /BMAD/);
 });
 
 test("does nothing when there is no skills directory", () => {

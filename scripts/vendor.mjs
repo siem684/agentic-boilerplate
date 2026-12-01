@@ -17,11 +17,18 @@ const [cmd] = args;
 
 const { components } = JSON.parse(readFileSync(join(root, "vendor.json"), "utf8"));
 
+// `detect` is one rule or a list of rules (e.g. BMAD v7, then v6), and a rule's
+// `file` is one path or a list (e.g. a linked or a copied install). First match wins.
 function installedVersion(c) {
-  const file = join(root, c.detect.file);
-  if (!existsSync(file)) return null;
-  const m = readFileSync(file, "utf8").match(new RegExp(c.detect.pattern));
-  return m ? m[1] : null;
+  for (const rule of [c.detect].flat()) {
+    for (const rel of [rule.file].flat()) {
+      const file = join(root, rel);
+      if (!existsSync(file)) continue;
+      const m = readFileSync(file, "utf8").match(new RegExp(rule.pattern));
+      if (m) return m[1];
+    }
+  }
+  return null;
 }
 
 switch (cmd) {
