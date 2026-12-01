@@ -42,6 +42,21 @@ test("claude.yml and ci.yml install uv with a SHA-pinned setup-uv (BMAD v7 skill
   }
 });
 
+// The tools a workflow's claude-code-action step allows, from its --allowedTools "..." argument.
+const allowedTools = (file) => {
+  const m = readFileSync(WORKFLOWS + file, "utf8").match(/--allowedTools "([^"]+)"/);
+  assert.ok(m, `${file} has no --allowedTools`);
+  return m[1].split(",").map((t) => t.trim());
+};
+
+test("claude.yml allows what bmad-build-auto needs: uv run, subagents, skills and read-only git", () => {
+  const tools = allowedTools("claude.yml");
+  for (const t of ["Bash(uv run:*)", "Agent", "Skill", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git status:*)", "Bash(gh pr view:*)"]) {
+    assert.ok(tools.includes(t), `claude.yml --allowedTools lacks ${t}`);
+  }
+  assert.ok(!tools.some((t) => /merge/.test(t)), "no merge command");
+});
+
 test("every claude-code-action step in a workflow starts an agent defined in .claude/agents/", () => {
   for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
     for (const step of actionSteps(readFileSync(WORKFLOWS + file, "utf8"))) {

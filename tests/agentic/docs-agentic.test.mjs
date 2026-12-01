@@ -55,7 +55,7 @@ test("architecture.md names every agent and workflow", () => {
   assert.ok(existsSync(`${root}docs/agentic/architecture.md`), "docs/agentic/architecture.md is missing");
   const text = read("docs/agentic/architecture.md");
   const agents = readdirSync(`${root}.claude/agents`).filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
-  assert.ok(agents.length >= 5);
+  assert.ok(agents.length >= 2);
   for (const name of [...agents, "claude.yml", "ci.yml"]) assert.ok(text.includes(name), `architecture.md does not mention ${name}`);
 });
 

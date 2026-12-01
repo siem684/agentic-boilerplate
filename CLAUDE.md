@@ -18,12 +18,12 @@ Code, comments, commits, PR text and docs are in English.
 <!-- Project-specific rules go here: stack, browser/device targets, accessibility level, scope limits. -->
 
 ## Workflow per issue
-1. **Read the issue.** If it lacks testable acceptance criteria, propose them in a comment and continue on the basis of your proposal.
-2. **Tests first for behaviour.** Write a failing test, run it, and confirm it fails for the right reason.
+1. **Read the issue.** In CI, `claude-dev` runs BMAD's `bmad-build-auto` on it: on the ticket when the issue was published from the ticket tree, otherwise on the issue text. Its plan states the acceptance criteria. If the intent is unclear, the run halts and comments why on the issue instead of guessing; clarify the issue and mention `@claude` again.
+2. **Every acceptance criterion has a passing test.** A test proves each criterion; never edit a test to make the code pass.
 3. **Implement the minimal change.**
-4. **Self-check.** Everything must be green before opening a PR: {{CHECK_COMMANDS}}
+4. **Self-check.** Everything must be green before opening a PR, so the plan's verification runs these commands: {{CHECK_COMMANDS}}
 5. **Open a PR** from a branch `claude/issue-<nr>-...` with `Closes #<nr>`. Describe what and why, which tests were added, and any intentional behaviour change.
-6. **Independent review.** The CI `review` job posts a review. Fix blocking points once (at most one automatic round); if unsure, ask in the PR.
+6. **Independent review.** The CI `review` job posts a review. Blocking points get one automated fix round, on the same branch; after that a person decides.
 7. **A human merges.**
 
 ## Tests

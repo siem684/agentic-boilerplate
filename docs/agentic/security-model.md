@@ -37,7 +37,7 @@ The supported model for someone outside the maintainers is to work from a **fork
 | No merge; force-push denied in common forms | No merge command is in the `--allowedTools` lists, and `settings.json` denies `gh pr merge`, `git push --force…` and `git push -f…`. | `git push` is allowed, and the deny rules match only those prefixes: `git push origin main --force` or `git push origin +main` are not caught. See known gaps. |
 | `CODEOWNERS` | Makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/`, `CLAUDE.md`, `AGENTS.md`, `_bmad/config.toml` and `_bmad/custom/`. | Advisory without branch protection. |
 | Actions pinned by commit SHA | A moved tag cannot change what runs. | Upgrades are manual (`node scripts/staleness.mjs` reports them). |
-| Trimmed skills in CI | Only four BMAD skills are loaded: less context, fewer surprises. | Not a security boundary. |
+| Trimmed skills in CI | Skills off the keep list are removed for the job, except BMAD's: less context, fewer surprises. | Not a security boundary. |
 | Turn and time limits | Bound one run. | Do not bound the number of runs. |
 | Budget alert | Reports an overrun after the run. | Does not stop anything. |
 | Review loop count | The workflow counts earlier reviews, so the model cannot loop itself. | One automated fix round is allowed by design. |
