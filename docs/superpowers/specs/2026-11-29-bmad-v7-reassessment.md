@@ -29,7 +29,7 @@ The owner decided that where BMAD and the template overlap, BMAD wins. BMAD is w
 | Dev loop (`claude-dev`, `triage`, `qa-tester`, `fixer`, `claude.yml`) | integrate: `bmad-build-auto` does the work, `claude.yml` and a thin `claude-dev` stay as wrapper | D |
 | Review (`reviewer`, CI `review` job) | integrate: `bmad-code-review` non-interactive, no-code; the job and the comment stay ours | E |
 | Tickets and issue publishing | integrate (issue workflow), replace (planned `spec-to-issues`) | D, #23 |
-| Model tiers and the #10 router | replace the plan for our own router config with `core.models`; keep `DEV_MODEL`/`REVIEW_MODEL` | #10, D |
+| Model tiers and the #10 router | replace the plan for our own router config with `core.models`; keep `DEV_MODEL`/`REVIEW_MODEL` and the `dev:deepseek` pilot as wrapper | #10, D |
 | Install, update and sync | integrate: BMAD's installer and migration, our pin record and checks | A, C |
 | Project context | integrate: seed `CLAUDE.md`, then `bmad-project-context` | F |
 | Eval and cost reporting | keep | none |
@@ -143,12 +143,13 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 
 - Sofia writes and commits the tree in `_bmad-output/`, and her store setup writes `_bmad/custom/ticketing-store-config.toml`. The deny rules block both (see Guardrails).
 - Publishing is planning work a person does locally with Sofia. It is not part of the CI run, so `claude.yml` needs no change for it.
-- The GitHub store needs `gh` 2.94+. GitHub-hosted runners and developer machines must have it; the follow-up issue states the minimum in the docs.
+- The GitHub store needs `gh` 2.94+. Only the machines that publish with Sofia need it; CI does not, because publishing is not part of the CI run. Follow-up C states the minimum in the docs.
 - Merging with `Closes #<nr>` closes the issue. For the GitHub store that is the same as `done`, which matches "a human merges". The plan in the tree stays `built` until Sofia mirrors the closed issue on her next query. That is expected, not a conflict.
+- `ticket <ref>` in CI resolves through `tickets.py find`, which reads only the tree on disk (`tickets.py:1602`), and Sofia never pushes (`board.md:3`). The tree must be pushed to the default branch before an issue run, or the run halts with `ticket not resolved` (`bmad-build-auto/step-01-clarify-and-route.md:18`). On the GitHub store `mark` refuses (`tickets.py:1822`), but a blocked run then writes its reason into the plan itself (`bmad-build-auto/workflow.md:13-14`), so a single CI run still reports `blocked` correctly.
 
 **Verdict: integrate**, for the issue workflow, and **replace** for the planned `spec-to-issues`.
 
-- Under integrate, GitHub Issues stay the place where work starts and `@claude` stays the trigger. A project that plans with Sofia uses the GitHub store, so its stories arrive as issues. `claude-dev` then hands `bmad-build-auto` a `ticket <ref>` instead of loose text.
+- Under integrate, GitHub Issues stay the place where work starts and `@claude` stays the trigger. A project that plans with Sofia uses the GitHub store, so its stories arrive as issues. `claude-dev` first runs `tickets.py find` on the issue number. When that succeeds it hands `bmad-build-auto` a `ticket <nr>` instead of loose text. When it fails, for example because the tree was never pushed, it uses the issue text, which Sofia's publishing filled with the ticket, and says in the PR that the tree was missing.
 - Hand-written issues keep working as free-text intent.
 - Our issue templates stay, for hand-written bugs and features.
 - Under replace, the planned `spec-to-issues` is dropped, because Sofia's publishing covers it, including sub-issues, blocked-by links and duplicate protection.
@@ -181,7 +182,11 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 **Verdict: replace the plan for our own router; keep the workflow-level model choice for now.**
 
 - If the template ever chooses a model per tier or per issue, it reads `core.models` (via `resolve_config.py --resolve-models`) instead of inventing its own config. A router step in `claude.yml` would read the `router` tier to decide `quick`/`standard`/`deep` and map that to `--model`.
-- Until then, `DEV_MODEL` and `REVIEW_MODEL` stay as they are. They are workflow wrapper, not something BMAD offers in CI.
+- Until then, `DEV_MODEL` and `REVIEW_MODEL` stay as workflow wrapper. A step could run `resolve_config.py --resolve-models --tier <t> --harness claude-code` and pass its first entry as `--model`, but that would lose three things BMAD's tiers lack:
+  - **Agents cannot change it.** Repository variables live outside the repo. `_bmad/config.toml` is agent-writable once B lands, so a PR fix round could raise the model of its own later runs, and the budget alert only fires afterwards.
+  - **Provider and secret.** A tier entry holds only `model` and `tool` (`bmad/scripts/config_utils.py:258-259`). The `dev:deepseek` route also needs a base URL and its own secret, and refuses to fall back to the Anthropic key (`.github/workflows/claude.yml:51-59`).
+  - **The per-role split.** The catalog puts both Claude Sonnet and Claude Opus in `standard` (`bmad/assets/model-catalog.toml`), so "Opus for the build, Sonnet for the review" would need a role-to-tier mapping of our own. No v7 skill reads the tiers, so our workflow would be their only reader.
+- **`dev:deepseek` (ADR 0007): keep**, as wrapper and still a pilot. BMAD has no provider or base-URL concept, so nothing overlaps and the verdict rule does not apply. Whether DeepSeek's Anthropic-compatible endpoint carries `bmad-build-auto`'s subagent and Skill calls is unverified; D's sample run uses Anthropic only.
 
 **Reason.** v7 now owns the vocabulary and the config for model tiers, including a router tier with Jev in its catalog. A separate template router config would duplicate it. v7 does not yet route anything itself, so there is nothing to integrate beyond reading its config.
 
@@ -206,6 +211,7 @@ The tree can be published to a tracker. The GitHub store maps it like this (`con
 - The pin's source is npm, which has no v7.
 - `staleness.mjs` has no GitHub-tags source (see v6 references).
 - `sync.mjs` and `bmad` updates do not overlap: one moves template files, the other moves BMAD skills.
+- When someone starts the `bmad` skill, its first turn checks the installed modules against their source and offers newer versions (`bmad/SKILL.md:17`; `bmad/scripts/setup.py:1776-1812`). On yes it runs `npx skills update` in the agent session (`bmad/references/setup.md:39`). That moves the install past `vendor.json` without a human changing the pin. `vendor.mjs verify` then fails, because it exits 1 on another version (`scripts/vendor.mjs:7`), so the drift is caught, and the vendoring guide must say to update through the pin instead.
 
 **Verdict: integrate.**
 
@@ -271,10 +277,10 @@ None of these is provided by BMAD; the question is only what v7 changes for them
 | **CODEOWNERS** (`.github/CODEOWNERS`) | Nothing: it names `/.github/`, `/.claude/`, `/docs/adr/` and `/CLAUDE.md`, none of them v7 paths. | If `bmad-project-context` reduces `CLAUDE.md` to `@AGENTS.md`, the rules move to a file CODEOWNERS does not name. | **Keep**, and add `/AGENTS.md`. |
 | **File-ownership layers** (`layers.json`) | Skills live in `.agents/skills/`, plus `skills-lock.json` and `bmod-*` record skills. | The `vendored` layer misses them, so `sync.mjs` and the docs treat them as project files. | **Keep**, and add `.agents/skills/bmad*/**`, `.agents/skills/bmod-*/**`, `.claude/skills/bmod-*/**` and `skills-lock.json` to `vendored`. |
 | **Budget cap and loop limits** (ADR 0003) | `bmad-build-auto` has its own repair loop (up to five review rounds) and spawns lens subagents (Dev loop). | The inner limit changes from our 2 fixer rounds to BMAD's. The outer bounds (`--max-turns`, `timeout-minutes`, the post-hoc cost alert) still hold, but their defaults (40 turns, $5 dev, 20 turns and $1 review) were set for our loop. | **Keep**, as wrapper. ADR 0003's "2 fixer rounds" becomes "BMAD's review limit inside a run, one automated review round across runs". The defaults are re-measured on the first integrated runs. |
-| **Context trimming** (`scripts/trim-skills.mjs`) | v7 skills under `.claude/skills/` are links, which the script skips (`scripts/trim-skills.mjs:27`). v7 skills also need `bmad`, `bmod-core-tools` and `bmod-method` to resolve. | None that hurts: BMAD skills are kept, which is right (owner decision). Non-BMAD skills are still trimmed. | **Keep**, and log that BMAD is installed (owner decision). |
+| **Context trimming** (`scripts/trim-skills.mjs`) | v7 skills under `.claude/skills/` are links, which the script skips (`scripts/trim-skills.mjs:27`). v7 skills also need `bmad`, `bmod-core-tools` and `bmod-method` to resolve. | With links, none: BMAD skills are kept, which is right (owner decision). With a `--copy` install they are real folders and the script deletes those off the keep list, including `bmad`, `bmod-core-tools` and `bmod-method`. | **Keep**, keep `bmad`/`bmad-*`/`bmod-*` folders by prefix, and log that BMAD is installed (owner decision; follow-up A). |
 | **Telemetry** (`scripts/telemetry.mjs`) | Subagent spend inside a v7 run (lenses, coding subagent) shows up in the same execution file. | None known. | **Keep** (see Eval and cost reporting). |
 | **Lean per-project settings** (ADR 0011) | v7 skills are project skills, which `lean` leaves out on purpose (`scripts/lean-plan.mjs:40-42`). A full v7 install adds about 31 skills, and every description costs context in local sessions. | None in `lean` itself. The size is set by which BMAD modules are installed. | **Keep.** The pin recommendation installs only `core-tools` and `method` (see below). |
-| **Staleness** (ADR 0010) | BMAD v7 comes from GitHub tags, not npm. `bmad` also checks for updates itself. | `staleness.mjs` cannot see v7 (v6 references). | **Keep** (manual, ADR 0010), and add a GitHub-tags source for BMAD. |
+| **Staleness** (ADR 0010) | BMAD v7 comes from GitHub tags, not npm. `bmad` also checks for updates itself. | `staleness.mjs` cannot see v7 (v6 references). | **Keep** (manual, ADR 0010), and add a GitHub-tags source for BMAD. BMAD's own check lacks two things: one read-only report with an exit code across the template release, every vendored pin and the SHA-pinned actions (`scripts/staleness.mjs:7-14`), where BMAD covers only its modules; and a comparison of the pin record (`vendor.json`, what the template ships) with new releases, where BMAD compares only the installed copy. The `bmad` skill's own update offer stays, as BMAD's in-session duplicate. It is harmless while `vendor.mjs verify` catches the drift (Install section). |
 | **graphify** (ADR 0006) | 3.3 MB of skill text in `.agents/skills/`. | ADR 0006 excludes `.claude/skills` and `_bmad*` but not `.agents/`. | **Keep**, and exclude `.agents/`. |
 
 ## v6 references
@@ -298,7 +304,7 @@ What v7 changes in the layout:
 | `.claude/agents/claude-dev.md` | `bmad-agent-dev`, `bmad-build` | Same names in v7. The verdict in "Template parts" decides what the agent becomes. |
 | `.claude/agents/qa-tester.md` | `bmad-qa-generate-e2e-tests` | Same name in v7. |
 | `.claude/agents/reviewer.md` | `_bmad/`, `bmad-code-review`, `bmad-review-adversarial-general`, `bmad-review-edge-case-hunter` | `bmad-code-review` same name. The other two are lenses of `bmad-review` in v7. `_bmad/` check unchanged. |
-| `.github/workflows/ci.yml`, `claude.yml` | `trim-skills.mjs` keep list `bmad-agent-dev bmad-build bmad-qa-generate-e2e-tests bmad-code-review` | Same names in v7. The list must also keep what those skills load: `bmad` (core tools), `bmod-core-tools`, `bmod-method`, and `bmad-build-auto`/`bmad-review` where the verdicts use them. With v7's links, `trim-skills` currently keeps everything anyway (owner decision above). |
+| `.github/workflows/ci.yml`, `claude.yml` | `trim-skills.mjs` keep list `bmad-agent-dev bmad-build bmad-qa-generate-e2e-tests bmad-code-review` | Same names in v7. The list needs no change: follow-up A makes `trim-skills` keep every `bmad`, `bmad-*` and `bmod-*` folder, linked or copied, which covers what those skills load (`bmad`, `bmod-core-tools`, `bmod-method`) and `bmad-build-auto`/`bmad-review` where the verdicts use them. |
 | `scripts/commands.json` | example `trim-skills.mjs bmad-agent-dev bmad-code-review` | Unchanged (an example only). |
 | `CLAUDE.md` | `_bmad/`, `_bmad-output/` as protected paths | Follows the guardrail verdict: neither stays protected. |
 | `README.md` | protected paths (line 16), the layers table (`_bmad/`, `_bmad/custom`, lines 113-114) | Follows the guardrail verdict. The layers table adds `.agents/skills`. |
@@ -375,13 +381,14 @@ Drafts only. Nothing is filed until the owner has reviewed them. Order: A can sh
 
 - **What.** Two changes from the owner's decisions:
   - `vendor.mjs` recognises a v6 install (`_bmad/_config/manifest.yaml`) and a v7 install (`version` in `.agents/skills/bmod-method/bmod.toml`, or `.claude/skills/bmod-method/bmod.toml` after a `--copy` install). It reports which version is installed. With neither, it says BMAD is missing.
-  - `trim-skills.mjs` prints one line when it finds BMAD installed (`_bmad/` exists, or `bmad-*`/`bmod-*` entries under `.claude/skills/`), saying the BMAD skills are kept.
+  - `trim-skills.mjs` never removes `bmad`, `bmad-*` or `bmod-*` folders, whether linked or copied, whatever the keep list says. A `--copy` install makes them real folders, which the current loop deletes (`scripts/trim-skills.mjs:28`), and D and E need `bmad`, `bmod-core-tools`, `bmod-method`, `bmad-build-auto` and `bmad-review`. It prints one line when it finds BMAD installed (`_bmad/` exists, or `bmad-*`/`bmod-*` entries under `.claude/skills/`), saying the BMAD skills are kept.
 - **Why.** The v6 detect rule finds nothing on a v7 install. The trim step is silent about why BMAD skills survive.
 - **Acceptance criteria.**
   - Given a fixture with a v6 manifest, `vendor.mjs verify` reports `6.x`.
   - Given a fixture with a v7 `bmod.toml`, it reports `7.0.0`.
   - Given neither, it reports BMAD missing and prints the install command.
   - Given a skills folder holding linked `bmad-*` folders, `trim-skills.mjs` prints the BMAD line and removes no BMAD skill.
+  - Given real (copied) `bmad`, `bmad-*` and `bmod-*` folders that are not on the keep list, none is removed, and a non-BMAD skill off the list still is.
 - **Files.** `vendor.json` (`detect` holds two rules), `scripts/vendor.mjs`, `scripts/trim-skills.mjs`, `tests/agentic/vendor.test.mjs`, `tests/agentic/trim-skills.test.mjs`, `docs/agentic/vendoring.md`.
 
 ### B. Let agents write BMAD's folders
@@ -415,26 +422,30 @@ Drafts only. Nothing is filed until the owner has reviewed them. Order: A can sh
   - The layers-match test covers the new vendored paths.
   - `check.mjs` flags a missing `uv`.
   - Both workflows have a `uv` step.
-  - The vendoring guide and README list Node 22+, `uv` with Python 3.11+, and `--copy` for Windows without symlinks.
+  - The vendoring guide and README list Node 22+, `uv` with Python 3.11+, `--copy` for Windows without symlinks, and `gh` 2.94+ for projects that publish with Sofia's GitHub store.
+  - The vendoring guide says to update BMAD through the pin (change `vendor.json`, then reinstall at the new tag), not through the `bmad` skill's update offer, which leaves `vendor.mjs verify` failing.
 - **Files.** `vendor.json`, `scripts/{vendor,staleness,check}.mjs` and their tests, `layers.json`, `tests/agentic/layers-match.test.mjs`, `docs/agentic/adr/0006-knowledge-graph.md`, `docs/agentic/vendoring.md`, `README.md`, `.github/workflows/{claude,ci}.yml` (human).
 
 ### D. Run the dev loop on `bmad-build-auto`
 
 - **What.**
-  - `claude-dev` becomes a thin wrapper: run `bmad-build-auto` on the issue (`ticket <ref>` when published from the tree, otherwise the issue text), then push and `gh pr create` with `Closes #<nr>`. On `blocked`, comment the reason from `## Auto Run Result`.
+  - `claude-dev` becomes a thin wrapper: run `bmad-build-auto` on the issue (`ticket <nr>` when `tickets.py find <nr>` succeeds on the checkout, otherwise the issue text, with a PR note that the tree was missing when the issue carries one of the store's status labels, `backlog`, `in-progress` or `review`, which only Sofia's publishing sets; `github-ticketing.toml`, `[tickets.status]`), then push and `gh pr create` with `Closes #<nr>`. On `blocked`, comment the reason from `## Auto Run Result`.
   - The PR fix round: on an `@claude` comment on a PR, `claude-dev` runs `bmad-build-auto` on the PR's branch with the handoff block from the `<!-- claude-review -->` comment as intent, pushes to that branch and opens no new PR (Dev loop verdict). `claude.yml` allows `gh pr view` if the action's PR context does not already hold the review comment.
   - Remove `triage`, `fixer` and, unless the plan's verification does not run the project's checks, `qa-tester`.
   - `claude.yml` allows `Bash(uv run:*)` and the subagent tool.
   - Rewrite ADR 0002 (models per run, not per role) and ADR 0003 (BMAD's inner review limit, our outer bounds).
+  - Note in ADR 0007 that the `dev:deepseek` pilot must re-check a `bmad-build-auto` run, including its subagent and Skill calls, before the label leaves pilot status (Model tiers verdict). This is not an acceptance criterion here, because it costs API spend.
+  - The docs (`docs/agentic/architecture.md`) say that after publishing with Sofia, the tree is pushed to the default branch, because Sofia commits but never pushes (Tickets section).
   - Update `CLAUDE.md`'s workflow per issue to match, including that unclear intent now halts instead of continuing on proposed criteria, and that step 2 "Tests first" becomes "every acceptance criterion has a passing test".
 - **Why.** Dev loop verdict: integrate.
 - **Acceptance criteria.**
   - `tests/agents.test.mjs` and `workflow-agents.test.mjs` match the new agent set.
   - `CLAUDE.md` no longer requires a failing test before the code.
+  - An issue published from a pushed tree runs as `ticket <nr>`. With the tree missing, the run uses the issue text and the PR says the tree was missing.
   - On a test PR, the first review's `@claude` line leads to a new commit on the same branch and no second PR.
   - A sample issue run in a test repository ends with a PR whose branch holds the `bmad-build-auto` plan in `_bmad-output/`, or with a `blocked` comment.
   - Telemetry records the run's cost, and `--max-turns` and the budget defaults are set from that run.
-- **Files.** `.claude/agents/*.md`, `.github/workflows/claude.yml`, `CLAUDE.md`, `docs/agentic/adr/0002-model-allocation.md`, `0003-budget-cap-and-loop-limits.md`, `docs/agentic/architecture.md`, tests. Protected paths: a human makes the agent and workflow changes.
+- **Files.** `.claude/agents/*.md`, `.github/workflows/claude.yml`, `CLAUDE.md`, `docs/agentic/adr/0002-model-allocation.md`, `0003-budget-cap-and-loop-limits.md`, `0007-model-agnostic-base-url.md`, `docs/agentic/architecture.md`, tests. Protected paths: a human makes the agent and workflow changes.
 
 ### E. Run the CI review on `bmad-code-review`
 
