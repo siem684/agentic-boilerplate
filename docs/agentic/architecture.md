@@ -79,7 +79,7 @@ Each job ends with `scripts/telemetry.mjs`, which reads the action's execution f
 | Layer | Owner | Examples | Updated by |
 |---|---|---|---|
 | `agentic` | the template | `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json`, workflows, `scripts/`, `tests/agentic/`, `docs/agentic/`, `layers.json` | `sync.mjs`, reviewed as a normal PR |
-| `vendored` | upstream (BMAD, graphify) | `_bmad/`, `.claude/skills/bmad-*`, `.claude/skills/graphify` | installed at the version pinned in `vendor.json` |
+| `vendored` | upstream (BMAD, graphify) | `_bmad/`, BMAD's skills (`bmad`, `bmad-*`, `bmod-*` under `.agents/skills/` and `.claude/skills/`), `skills-lock.json`, `.claude/skills/graphify` | installed at the version pinned in `vendor.json` |
 | `project` | your project | `src/`, `tests/` (except `tests/agentic/`), `docs/adr/`, `_bmad-output/` | you |
 | seeded | your project, copied once | `CLAUDE.md`, `README.md`, `.github/CODEOWNERS`, `vendor.json`, `ci.yml` | you; sync never overwrites them |
 | `template-only` | the template | the changelog, design documents, release script, contributor and fork docs | removed by `init.mjs` in a spawned project |
