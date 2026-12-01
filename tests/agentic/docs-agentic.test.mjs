@@ -59,6 +59,17 @@ test("architecture.md names every agent and workflow", () => {
   for (const name of [...agents, "claude.yml", "ci.yml"]) assert.ok(text.includes(name), `architecture.md does not mention ${name}`);
 });
 
+test("vendoring.md lists BMAD v7's prerequisites and says to update BMAD through the pin", () => {
+  const text = read("docs/agentic/vendoring.md");
+  assert.match(text, /Node 22\+/);
+  assert.match(text, /`uv`.*Python 3\.11\+/);
+  assert.match(text, /--copy/);
+  assert.match(text, /`gh` 2\.94\+/);
+  assert.match(text, /bmad migrate method/);
+  assert.match(text, /update offer/i, "warn against the bmad skill's own update offer");
+  assert.match(text, /vendor\.json/);
+});
+
 test("security-model.md states the spend model", () => {
   assert.ok(existsSync(`${root}docs/agentic/security-model.md`), "docs/agentic/security-model.md is missing");
   const text = read("docs/agentic/security-model.md");

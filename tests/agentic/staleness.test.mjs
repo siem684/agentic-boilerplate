@@ -58,7 +58,7 @@ function defaultRoutes() {
     "/gh/repos/acme/tpl/releases/latest": json({ tag_name: "v0.3.0" }),
     "/gh/repos/acme/tpl/contents/CHANGELOG.md": text(CHANGELOG),
     "/gh/repos/acme/tpl/compare/v0.1.0...v0.3.0": json(COMPARE),
-    "/npm/bmad-method/latest": json({ version: "6.13.0" }),
+    "/npm/bmad-method/latest": json({ version: "7.2.0" }),
     "/pypi/pypi/graphifyy/json": json({ info: { version: "0.9.1" } }),
     "/gh/repos/actions/checkout/releases/latest": json({ tag_name: "v6.0.0" }),
     "/gh/repos/actions/setup-node/releases/latest": json({ tag_name: "v5.0.1" }),
@@ -83,7 +83,7 @@ before(async () => {
 });
 after(() => server.close());
 
-function project({ lock = { based_on: "0.1.0", repo: "acme/tpl" }, bmad = "6.12.0", extraWorkflow = "" } = {}) {
+function project({ lock = { based_on: "0.1.0", repo: "acme/tpl" }, bmad = "7.1.0", extraWorkflow = "" } = {}) {
   const root = tempDir("staleness-test-");
   if (lock) writeFileSync(join(root, "boilerplate.lock"), JSON.stringify(lock));
   writeFileSync(
@@ -197,7 +197,7 @@ test("outdated BMAD is reported with a link to where its changes are", async () 
   fresh();
   const root = project();
   const r = await run(root);
-  assert.match(r.stdout, /bmad\s+6\.12\.0 -> 6\.13\.0\s+OUTDATED/);
+  assert.match(r.stdout, /bmad\s+7\.1\.0 -> 7\.2\.0\s+OUTDATED/);
   assert.match(r.stdout, /https:\/\/www\.npmjs\.com\/package\/bmad-method\?activeTab=versions/);
 });
 
@@ -246,7 +246,7 @@ test("model IDs are not checked, and the report says where to look", async () =>
 test("everything current: exit 0, and no changelog or compare request is made", async () => {
   fresh();
   routes["/gh/repos/acme/tpl/releases/latest"] = json({ tag_name: "v0.1.0" });
-  routes["/npm/bmad-method/latest"] = json({ version: "6.12.0" });
+  routes["/npm/bmad-method/latest"] = json({ version: "7.1.0" });
   routes["/gh/repos/actions/checkout/releases/latest"] = json({ tag_name: "v5.2.0" });
   const root = project();
   const r = await run(root);
@@ -332,7 +332,7 @@ test("works anonymously when there is no token and no gh on the PATH", async () 
 
 test("without boilerplate.lock the template is untracked, which is not a failure", async () => {
   fresh();
-  routes["/npm/bmad-method/latest"] = json({ version: "6.12.0" });
+  routes["/npm/bmad-method/latest"] = json({ version: "7.1.0" });
   routes["/gh/repos/actions/checkout/releases/latest"] = json({ tag_name: "v5.2.0" });
   const root = project({ lock: null });
   const r = await run(root);
@@ -342,7 +342,7 @@ test("without boilerplate.lock the template is untracked, which is not a failure
 
 test("in the template itself (template.json, no lock) the template line says so", async () => {
   fresh();
-  routes["/npm/bmad-method/latest"] = json({ version: "6.12.0" });
+  routes["/npm/bmad-method/latest"] = json({ version: "7.1.0" });
   routes["/gh/repos/actions/checkout/releases/latest"] = json({ tag_name: "v5.2.0" });
   const root = project({ lock: null });
   writeFileSync(join(root, "template.json"), JSON.stringify({ version: "0.2.0", repo: "acme/tpl" }));

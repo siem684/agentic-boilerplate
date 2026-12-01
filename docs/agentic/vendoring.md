@@ -19,3 +19,18 @@ In CI, `scripts/trim-skills.mjs` never removes `bmad`, `bmad-*` or `bmod-*` skil
 To see whether a newer version exists upstream, run `node scripts/staleness.mjs` (needs the network; it also covers the template and the GitHub Actions).
 
 `vendor.mjs` is read-only and offline. A human runs the install command, commits the result in the spawned project, and changes the pin in `vendor.json` when upgrading. Customisations of BMAD go in `_bmad/custom`. The agent must not install or upgrade (see ADR 0004 and `CLAUDE.md`).
+
+## BMAD v7
+
+**Prerequisites.**
+
+- **Node 22+** for the installer (`npx bmad-method`).
+- **`uv` with Python 3.11+** wherever a BMAD skill runs: your machine and both CI workflows (they install `uv` with `astral-sh/setup-uv`). Every v7 skill starts with `uv run` and stops if `uv` is missing. `node scripts/check.mjs` reports both when BMAD is installed.
+- **`--copy`** on Windows without symlink rights: the installer links skill folders by default and copies them with `--copy`.
+- **`gh` 2.94+**, only if you publish tickets with Sofia's (`bmad-agent-po`) GitHub store. CI does not publish, so it does not need it.
+
+**Install** with the command in `vendor.json` (`npx bmad-method@<pin> install -m method -t claude-code -y`). `-m method` installs the `core-tools` and `method` modules only; without it the installer adds modules whose skill descriptions cost context in every session. Then start Claude Code and say `bmad setup`.
+
+**Update through the pin.** Change the BMAD version in `vendor.json`, then run the install command again at the new version, and commit both. Do not accept the `bmad` skill's own update offer (it runs `npx skills update` in the session): that moves the install past the pin, and `vendor.mjs verify` fails until the pin catches up.
+
+**Migrating a v6 project.** Install the pinned v7 as above, then in Claude Code run `bmad setup` and `bmad migrate method`. The migration backs up `_bmad/` to `.v6-v7-migration-backup-<datetime>/` first, and moves v6 planning files into v7's ticket tree. Keep a project on v6 if it relies on a v6 module that has no v7 version yet.

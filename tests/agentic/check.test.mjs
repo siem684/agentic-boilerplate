@@ -34,6 +34,37 @@ test("check fails and names the files that still contain placeholders", () => {
   assert.doesNotMatch(r.stdout, /README\.md/);
 });
 
+// v7 BMAD skills start with `uv run` and stop without it, so check flags a missing uv (#29).
+const REAL_VENDOR = fileURLToPath(new URL("../../vendor.json", import.meta.url));
+function withoutPath() {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "path"));
+  env.PATH = tempDir("check-empty-path-");
+  return env;
+}
+function withBmad() {
+  const root = spawned();
+  init(root);
+  writeFileSync(join(root, "vendor.json"), readFileSync(REAL_VENDOR, "utf8"));
+  mkdirSync(join(root, ".claude/skills/bmod-method"), { recursive: true });
+  writeFileSync(join(root, ".claude/skills/bmod-method/bmod.toml"), '[bmod]\nversion = "7.1.0"\n');
+  return root;
+}
+
+test("check flags a missing uv as blocking when BMAD is installed", () => {
+  const root = withBmad();
+  const r = spawnSync(process.execPath, [SCRIPT, "--root", root, "--offline"], { encoding: "utf8", env: withoutPath() });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /MISSING\s+uv/);
+  assert.match(r.stdout, /Python 3\.11/);
+});
+
+test("check does not ask for uv when BMAD is not installed", () => {
+  const root = spawned();
+  init(root);
+  const r = spawnSync(process.execPath, [SCRIPT, "--root", root, "--offline"], { encoding: "utf8", env: withoutPath() });
+  assert.doesNotMatch(r.stdout, /MISSING\s+uv/);
+});
+
 test("check lists the secrets and variables to set, and passes placeholders after init", () => {
   const root = spawned();
   init(root);

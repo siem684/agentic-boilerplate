@@ -29,8 +29,14 @@
       "description": "Owned by an upstream project. Not shipped by the template: installed per project at the version pinned in vendor.json (checked by vendor.mjs verify), never edited in place. Customisations go in _bmad/custom.",
       "paths": [
         "_bmad/**",
+        ".agents/skills/bmad/**",
+        ".agents/skills/bmad-*/**",
+        ".agents/skills/bmod-*/**",
+        ".claude/skills/bmad/**",
         ".claude/skills/bmad-*/**",
-        ".claude/skills/graphify/**"
+        ".claude/skills/bmod-*/**",
+        ".claude/skills/graphify/**",
+        "skills-lock.json"
       ],
       "exclude": [
         "_bmad/custom/**"

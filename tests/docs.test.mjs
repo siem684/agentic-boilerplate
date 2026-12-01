@@ -76,6 +76,14 @@ test("no synced document is still marked 'to confirm' (the owner confirmed the r
   }
 });
 
+test("README.md lists BMAD v7's prerequisites", () => {
+  const text = read("README.md");
+  assert.match(text, /Node 22\+/);
+  assert.match(text, /`uv`.*Python 3\.11\+/);
+  assert.match(text, /--copy/);
+  assert.match(text, /`gh` 2\.94\+/);
+});
+
 test("README.md links the synced docs index", () => {
   const links = resolved("README.md");
   for (const f of ["docs/agentic/README.md", "docs/agentic/security-model.md", "docs/agentic/register.md"]) {

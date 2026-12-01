@@ -35,6 +35,13 @@ test("actionSteps finds the claude-code-action steps and agentOf reads their --a
   assert.equal(agentOf(steps[1]), null);
 });
 
+test("claude.yml and ci.yml install uv with a SHA-pinned setup-uv (BMAD v7 skills start with `uv run`)", () => {
+  for (const file of ["claude.yml", "ci.yml"]) {
+    const yaml = readFileSync(WORKFLOWS + file, "utf8");
+    assert.match(yaml, /uses: astral-sh\/setup-uv@[0-9a-f]{40}\b/, `${file} has no SHA-pinned astral-sh/setup-uv step`);
+  }
+});
+
 test("every claude-code-action step in a workflow starts an agent defined in .claude/agents/", () => {
   for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
     for (const step of actionSteps(readFileSync(WORKFLOWS + file, "utf8"))) {
