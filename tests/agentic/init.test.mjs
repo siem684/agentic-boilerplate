@@ -216,6 +216,13 @@ test("init runs the lean step with --lean recommended", () => {
   assert.equal(JSON.parse(read(root, ".claude/settings.local.json")).skillOverrides.pptx, "off");
 });
 
+test("init's closing output recommends bmad-project-context after check.mjs", () => {
+  const root = spawned();
+  const r = run(root, ...INIT);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Next: node scripts\/check\.mjs\r?\nThen: run the bmad-project-context skill once/);
+});
+
 test("init without a TTY skips the lean step", () => {
   const root = spawned();
   const r = run(root, ...INIT);

@@ -128,3 +128,4 @@ if (existsSync(leanScript)) {
   if (r.status !== 0) console.warn("warning: the lean step failed; the project is initialised. Rerun it with: node scripts/run.mjs lean");
 }
 console.log("Next: node scripts/check.mjs");
+console.log("Then: run the bmad-project-context skill once, so BMAD adopts CLAUDE.md into an AGENTS.md block (see README).");
