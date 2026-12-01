@@ -40,6 +40,7 @@ Agent runs started by `@claude` use your repository's own `ANTHROPIC_API_KEY`, a
 
 3. Install the pinned components that `node scripts/vendor.mjs verify` reports as missing.
 4. Run `node scripts/check.mjs`. It lists leftover placeholders, missing components, and the repository secrets and variables to set (`ANTHROPIC_API_KEY` is required; it queries them with `gh` when available, `--offline` skips that). Exit code 1 means something blocks use.
+5. In a Claude Code session, run the `bmad-project-context` skill once. It moves the seeded `CLAUDE.md` into a verified block in `AGENTS.md` and keeps it current: refresh it after big changes, and let it record pitfalls from mistakes you see agents make. Accept its proposal to reduce `CLAUDE.md` to `@AGENTS.md`: CI still reads the rules through that import (see the [register](docs/agentic/register.md)).
 
 ## Commands
 
