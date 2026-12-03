@@ -5,9 +5,8 @@
 import { relative, resolve, sep } from "node:path";
 
 // Matching is case-insensitive: Windows and macOS file systems are.
+// BMAD's `_bmad/` and `_bmad-output/` are not protected: BMAD writes them through the agent (ADR 0015).
 const PROTECTED = [
-  /^_bmad\//i,
-  /^_bmad-output\//i,
   /^\.claude\//i,
   /^\.github\/workflows\//i,
   // Add project-specific paths here, e.g. test snapshot baselines.
@@ -15,7 +14,7 @@ const PROTECTED = [
 
 // A protected directory named anywhere in a shell command.
 const MENTIONS_PROTECTED =
-  /(?:^|[^\w.-])(?:\.[\\/])?(?:_bmad(?:-output)?|\.claude|\.github[\\/]workflows)(?=[\\/\s"'`;&|)]|$)/i;
+  /(?:^|[^\w.-])(?:\.[\\/])?(?:\.claude|\.github[\\/]workflows)(?=[\\/\s"'`;&|)]|$)/i;
 // Something in a shell command that can write: a redirect or a mutating command.
 const WRITES =
   /(?:>|(?:^|[^\w-])(?:rm|rmdir|mv|cp|tee|touch|truncate|dd|install|patch|rsync|del|erase|rd|move-item|copy-item|remove-item|set-content|add-content|out-file|new-item|rename-item|sed\s+-\w*i|sed\s+--in-place|perl\s+-\w*i|git\s+(?:checkout|restore|apply|rm|mv|clean))(?![\w-]))/i;

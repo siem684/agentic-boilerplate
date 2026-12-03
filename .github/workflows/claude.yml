@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
+      # BMAD v7 skills start with `uv run` and stop without uv (Python 3.11+ comes with the runner).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Trim skills to the CI set
         run: node scripts/trim-skills.mjs bmad-agent-dev bmad-build bmad-qa-generate-e2e-tests bmad-code-review
@@ -68,11 +70,13 @@ jobs:
           anthropic_api_key: ${{ steps.model.outputs.provider == 'deepseek' && secrets.DEEPSEEK_API_KEY || steps.model.outputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
           # The review job (ci.yml) posts an @claude mention for one automated fix round.
           allowed_bots: "claude"
+          # claude-dev runs bmad-build-auto, which needs uv, subagents (Agent), skills and read-only git.
+          # --max-turns and MAX_COST_USD_DEV were set for the old loop; re-measure them from the first runs (ADR 0003).
           claude_args: |
             --agent claude-dev
             --model ${{ steps.model.outputs.model }}
             --max-turns 40
-            --allowedTools "Bash(gh issue create:*),Bash(gh label create:*),Bash(gh label list:*),Bash(gh pr create:*),Bash(gh issue edit:*),Bash(gh pr edit:*),Bash(npx:*),Bash(node:*),Bash(npm:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh issue view:*),Bash(gh issue comment:*)"
+            --allowedTools "Agent,Skill,Bash(uv run:*),Bash(gh issue create:*),Bash(gh label create:*),Bash(gh label list:*),Bash(gh pr create:*),Bash(gh issue edit:*),Bash(gh pr edit:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(npx:*),Bash(node:*),Bash(npm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git checkout:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh issue view:*),Bash(gh issue comment:*)"
 
       - name: Telemetry
         id: telemetry

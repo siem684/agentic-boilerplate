@@ -44,6 +44,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+      # BMAD v7 skills start with `uv run` and stop without uv (Python 3.11+ comes with the runner).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Trim skills to the CI set
         run: node scripts/trim-skills.mjs bmad-agent-dev bmad-build bmad-qa-generate-e2e-tests bmad-code-review
@@ -73,11 +75,14 @@ jobs:
 
             Review this pull request in CI mode.
           # --model overrides the model in the agent file (Opus, for a person who starts it); CI runs the lighter one.
+          # The reviewer runs bmad-code-review: uv, lens subagents (Agent), and Write/Edit for the review's own
+          # files, which stay on the runner. contents: read and no push keep the job read-only towards GitHub.
+          # --max-turns and MAX_COST_USD_REVIEW were set before the thorough lenses; re-measure them (ADR 0003).
           claude_args: |
             --agent reviewer
             --model ${{ vars.REVIEW_MODEL || 'claude-sonnet-5-5' }}
             --max-turns 20
-            --allowedTools "Read,Grep,Glob,Skill,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*)"
+            --allowedTools "Read,Grep,Glob,Agent,Skill,Write,Edit,Bash(uv run:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*)"
 
       - name: Telemetry
         id: telemetry
