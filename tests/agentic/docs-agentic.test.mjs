@@ -114,6 +114,7 @@ test("decisions.md and register.md agree with ADR 0007 (pilot)", () => {
     "Prescribed, not exercised",
     "Open for improvement",
     "Built here, tested here only",
+    "Not adopted yet",
   ]);
   const sections = register.split(/^## /m).slice(1);
   const withBaseUrl = sections.filter((s) => /base url/i.test(s)).map((s) => s.split("\n")[0].trim());
