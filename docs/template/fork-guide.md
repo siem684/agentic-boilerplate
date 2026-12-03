@@ -11,6 +11,7 @@ This file is template-only: `init.mjs` deletes it in a spawned project.
 | The repository the template calls home | `repo` in `template.json` | `init.mjs` copies it into `boilerplate.lock` of every project spawned from your fork, and `staleness.mjs` and `sync.mjs` read it to find your releases. Projects spawned from the fork then follow the fork, not this template. |
 | Which paths are yours to ship | `layers.json` | The single source of truth for ownership. Add a path to the `agentic` layer when `sync.mjs` should deliver it; add it to `template-only` when it is about the fork itself, so `init.mjs` removes it in a spawned project. A test fails when a `template-only` path is also owned by another layer. |
 | Models | `model:` in the files of `.claude/agents/`, and the repository variables `DEV_MODEL` and `REVIEW_MODEL` | The rationale is [ADR 0002](../agentic/adr/0002-model-allocation.md). Agent files are protected paths: you edit them, an agent does not. |
+| Component versions | `vendor.json` | `init.mjs` installs these pinned versions in every project spawned from your fork, by running the `install` command as written. Upgrades still go through the pin, run by a human ([vendoring](../agentic/vendoring.md)). |
 | Secrets | `ANTHROPIC_API_KEY`, and `DEEPSEEK_API_KEY` if you keep the `dev:deepseek` pilot | Set them in the settings of the fork and of every project. |
 | The changelog and version | `CHANGELOG.md`, `template.json` | Your releases have their own history. Follow the bump rule in ADR 0008 below, or write your own. |
 

@@ -4,7 +4,7 @@ Every Claude Code session loads your own setup as well as the project: plugins, 
 
 ## Running it
 
-`init.mjs` runs it as its last step. Run it again at any time, for example after installing a plugin or when you join a project someone else spawned:
+`init.mjs` runs it after filling in the project, before it installs the pinned components. Run it again at any time, for example after installing a plugin or when you join a project someone else spawned:
 
 ```
 node scripts/run.mjs lean                       # choose per item
