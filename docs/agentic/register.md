@@ -4,7 +4,7 @@ What has been used for real, what is only prescribed, and where help is wanted. 
 
 "Proven" here is a weak word on purpose: it means used in other projects, according to the owner. Which projects, for how long and with what results is not recorded, and nothing has been measured. Reports with numbers are how this page gets stronger (see `CONTRIBUTING.md` in the template repository).
 
-How to read the groups: **proven** means used in other projects; **prescribed, not exercised** means the setup says what to do but it has not been tried; **open for improvement** means it works but nobody claims it is optimal; **built here, tested here only** means covered by this template's own tests and not yet run on a real spawned project.
+How to read the groups: **proven** means used in other projects; **prescribed, not exercised** means the setup says what to do but it has not been tried; **open for improvement** means it works but nobody claims it is optimal; **built here, tested here only** means covered by this template's own tests and not yet run on a real spawned project; **not adopted yet** means an idea that was assessed and left out for now.
 
 ## Proven (used in other projects)
 
@@ -42,3 +42,15 @@ How to read the groups: **proven** means used in other projects; **prescribed, n
 | `sync` | Bring a spawned project's agentic layer up to a release as a normal PR. | Unit and integration tests. |
 | `release`, `run`, `report` | Tag a release; list the commands; summarise telemetry. | Unit tests. |
 | `lean` | Turn off, per project and per item, what a developer's own setup loads ([ADR 0011](adr/0011-lean-per-project-settings.md)). | Unit tests, and one run by the owner in a spawned scratch project: about 17.4k fewer input tokens per request on the owner's setup. |
+
+## Not adopted yet
+
+Ideas from the [harness comparison spike](spikes/2026-12-harness-comparison.md) (December 2026), left out to keep the template's first versions lean. Contributors are welcome to pick one up in the template repository: comment on its issue, or open an issue first if it has none. The spike has the expected benefit and cost of each, and the ideas it rejected.
+
+| Candidate | Spike rating | Issue |
+|---|---|---|
+| A repeatable harness eval: replay solved issues before and after a harness change. | adopt | [#37](https://github.com/siem684/agentic-boilerplate/issues/37) |
+| A warning in `check.mjs` when the always-loaded instructions grow past a context budget. | adopt | [#38](https://github.com/siem684/agentic-boilerplate/issues/38) |
+| A documented route for where an agent's lesson goes: test, hook, pitfall, nested `AGENTS.md` or ADR. | adopt | [#39](https://github.com/siem684/agentic-boilerplate/issues/39) |
+| A post-edit hook that runs a fast lint or typecheck. It touches a protected path. | consider | none yet |
+| A drift check: every command named in `CLAUDE.md` or `AGENTS.md` exists in the project. | consider | none yet |
