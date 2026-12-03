@@ -35,6 +35,44 @@ test("actionSteps finds the claude-code-action steps and agentOf reads their --a
   assert.equal(agentOf(steps[1]), null);
 });
 
+test("claude.yml and ci.yml install uv with a SHA-pinned setup-uv (BMAD v7 skills start with `uv run`)", () => {
+  for (const file of ["claude.yml", "ci.yml"]) {
+    const yaml = readFileSync(WORKFLOWS + file, "utf8");
+    assert.match(yaml, /uses: astral-sh\/setup-uv@[0-9a-f]{40}\b/, `${file} has no SHA-pinned astral-sh/setup-uv step`);
+  }
+});
+
+// The tools a workflow's claude-code-action step allows, from its --allowedTools "..." argument.
+const allowedTools = (file) => {
+  const m = readFileSync(WORKFLOWS + file, "utf8").match(/--allowedTools "([^"]+)"/);
+  assert.ok(m, `${file} has no --allowedTools`);
+  return m[1].split(",").map((t) => t.trim());
+};
+
+test("claude.yml allows what bmad-build-auto needs: uv run, subagents, skills and read-only git", () => {
+  const tools = allowedTools("claude.yml");
+  for (const t of ["Bash(uv run:*)", "Agent", "Skill", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git status:*)", "Bash(gh pr view:*)"]) {
+    assert.ok(tools.includes(t), `claude.yml --allowedTools lacks ${t}`);
+  }
+  assert.ok(!tools.some((t) => /merge/.test(t)), "no merge command");
+});
+
+// #31: --agent reviewer makes reviewer.md's tools: line the session's tool set, so it must match --allowedTools.
+test("the CI review allows what bmad-code-review needs, in ci.yml and in reviewer.md's tools line", () => {
+  const tools = allowedTools("ci.yml");
+  for (const t of ["Agent", "Skill", "Write", "Edit", "Bash(uv run:*)"]) {
+    assert.ok(tools.includes(t), `ci.yml --allowedTools lacks ${t}`);
+  }
+  assert.ok(!tools.some((t) => /git push|merge/.test(t)), "the review job never pushes or merges");
+  const frontmatter = readFileSync(`${AGENTS}reviewer.md`, "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
+  const line = frontmatter.match(/^tools:\s*(.+)$/m);
+  assert.ok(line, "reviewer.md has no tools: line");
+  const agentTools = line[1].split(",").map((t) => t.trim());
+  for (const t of ["Read", "Grep", "Glob", "Bash", "Agent", "Skill", "Write", "Edit"]) {
+    assert.ok(agentTools.includes(t), `reviewer.md tools: lacks ${t}`);
+  }
+});
+
 test("every claude-code-action step in a workflow starts an agent defined in .claude/agents/", () => {
   for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
     for (const step of actionSteps(readFileSync(WORKFLOWS + file, "utf8"))) {

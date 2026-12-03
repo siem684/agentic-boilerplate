@@ -8,14 +8,13 @@ How the pieces fit together and what happens from an issue to a merged PR. This 
 issue or comment with @claude
         |
         v
-claude.yml  --- checks out, trims skills, picks the model, runs claude-code-action
-        |          as the claude-dev agent (max 40 turns, 45 minutes)
+claude.yml  --- checks out, installs uv, trims skills, picks the model, runs
+        |          claude-code-action as the claude-dev agent (max 40 turns, 45 minutes)
         v
-claude-dev (orchestrator)
-        |-- triage      acceptance criteria and a PR summary
-        |-- qa-tester   failing test first, then the self-check commands
-        |-- (claude-dev writes the minimal change itself)
-        |-- fixer       only on red, fresh instance per round, at most 2 rounds
+claude-dev (thin wrapper)
+        |-- intent: `ticket <nr>` if the ticket tree has the issue, else the issue text
+        |-- bmad-build-auto: plan, implement, verify, review its own diff, commit
+        |-- built: push, PR "Closes #<nr>"     blocked: comment on the issue
         v
 branch claude/issue-<nr>-..., PR "Closes #<nr>"
         |
@@ -28,10 +27,10 @@ a human reads the PR and merges
 ```
 
 1. **Trigger.** `claude.yml` starts when a comment, review comment or review contains `@claude`, or when an issue is opened or assigned and its title or body contains `@claude`. Who may trigger it is covered in the [security model](security-model.md).
-2. **Setup.** It checks out the repository, trims the installed skills to the four the CI run needs (`scripts/trim-skills.mjs`), and chooses the model: `DEV_MODEL` (default `claude-opus-5-5`), or DeepSeek when the issue carries the label `dev:deepseek` ([ADR 0007](adr/0007-model-agnostic-base-url.md), pilot).
-3. **Work.** `claude-dev` follows the per-issue workflow in `CLAUDE.md` and delegates to subagents. It orchestrates because subagents cannot start subagents.
-4. **PR.** `claude-dev` pushes a branch `claude/issue-<nr>-...` and opens the PR itself with `gh pr create`. Its `--allowedTools` list contains no merge command; `gh pr merge` and the common spellings of force-push are denied in `settings.json`, but `git push` itself is allowed (see the security model).
-5. **Review.** On a PR from a `claude/` branch of the same repository, the `review` job of `ci.yml` runs the `reviewer` agent in CI mode, which posts one review comment starting with `<!-- claude-review -->`. If it finds blocking points and no earlier review exists, it ends with `@claude please fix the blocking findings above`, which starts `claude.yml` once more. After that round it only asks the maintainer to look. The count of earlier reviews is computed by a workflow step, not by the model ([ADR 0003](adr/0003-budget-cap-and-loop-limits.md)).
+2. **Setup.** It checks out the repository, installs `uv` (every BMAD v7 skill starts with `uv run`), trims the installed skills to the CI set while keeping all of BMAD's (`scripts/trim-skills.mjs`), and chooses the model: `DEV_MODEL` (default `claude-opus-5-5`), or DeepSeek when the issue carries the label `dev:deepseek` ([ADR 0007](adr/0007-model-agnostic-base-url.md), pilot).
+3. **Work.** `claude-dev` runs BMAD's `bmad-build-auto` once. When `tickets.py find <nr>` finds the issue in the ticket tree, the intent is `ticket <nr>`; otherwise it is the issue text. `bmad-build-auto` writes a plan with acceptance criteria to `_bmad-output/`, implements, checks that every criterion has a passing test, reviews its own diff with lens subagents (at most five rounds), and commits locally. It never asks: unclear intent ends the run as `blocked`, and `claude-dev` comments the reason from the plan's `## Auto Run Result` on the issue.
+4. **PR.** On `built`, `claude-dev` pushes a branch `claude/issue-<nr>-...` and opens the PR itself with `gh pr create`. Its `--allowedTools` list contains no merge command; `gh pr merge` and the common spellings of force-push are denied in `settings.json`, but `git push` itself is allowed (see the security model).
+5. **Review.** On a PR from a `claude/` branch of the same repository, the `review` job of `ci.yml` runs the `reviewer` agent in CI mode, which posts one review comment starting with `<!-- claude-review -->`. If it finds blocking points and no earlier review exists, it ends with `@claude please fix the blocking findings above`, which starts `claude.yml` once more: `claude-dev` runs `bmad-build-auto` on the PR's branch with the review's handoff block as intent, and pushes to that branch without opening a new PR. After that round it only asks the maintainer to look. The count of earlier reviews is computed by a workflow step, not by the model ([ADR 0003](adr/0003-budget-cap-and-loop-limits.md)).
 6. **Merge.** A human decides. Nothing in the setup merges.
 
 ## Agents
@@ -40,13 +39,10 @@ The template's agents are files in `.claude/agents/` ([ADR 0001](adr/0001-runtim
 
 | Agent | Role | Model | Tools |
 |---|---|---|---|
-| `claude-dev` | Main session for one issue: orchestrates, implements, opens the PR. | `DEV_MODEL`, default `claude-opus-5-5` | all |
-| `triage` | Reads the issue, returns acceptance criteria and a summary as JSON. | `claude-haiku-5-5` | read-only, `gh` |
-| `qa-tester` | Writes the failing test first, runs the self-check commands. | `claude-sonnet-5-5` | read, edit, bash |
-| `fixer` | Fixes one failing check from a failure report; a fresh instance per round. | `claude-opus-5-5` | read, edit, bash |
-| `reviewer` | Read-only review of a diff or PR against the criteria and `CLAUDE.md`. Runs the CI review job and reviews started from a session. | `claude-opus-5-5` when a person starts it; the CI job overrides it with `REVIEW_MODEL` (default `claude-sonnet-5-5`) | read-only, bash |
+| `claude-dev` | Main session for one issue or one review fix round: runs `bmad-build-auto`, then opens the PR, pushes the fix, or comments why it stopped. | `DEV_MODEL`, default `claude-opus-5-5` | all |
+| `reviewer` | Reviews a diff or PR with `bmad-code-review` against the plan's or issue's criteria and `CLAUDE.md`, and edits no project files. Runs the CI review job and reviews started from a session. | `claude-opus-5-5` when a person starts it; the CI job overrides it with `REVIEW_MODEL` (default `claude-sonnet-5-5`) | read, bash, subagents, skills; write and edit only for the review's own files |
 
-Who calls whom: `claude-dev` calls `triage`, `qa-tester` and `fixer`. The `reviewer` agent is not called by `claude-dev`. It is started by the `review` job of `ci.yml` (`--agent reviewer`) and by a person who wants a review in a session. It has one review standard and two modes. In a session it runs the self-check commands and prints the review. In CI it does not run them (the `check` job did) and posts one comment; the mode is chosen by the prompt, which carries the PR number and the count of earlier reviews. `--model` on the command line overrides the `model:` in an agent file, which is how the same file runs on Opus for a person and on Sonnet in CI. Models are pinned in the agent files and in the workflow variables; the rationale is in [ADR 0002](adr/0002-model-allocation.md).
+Who calls whom: `claude-dev` runs the `bmad-build-auto` skill, which starts its own subagents (a coding subagent for larger changes, and its review lenses); they run on the session's model. The `reviewer` agent is not called by `claude-dev`. It is started by the `review` job of `ci.yml` (`--agent reviewer`) and by a person who wants a review in a session. It has one review standard and two modes. Both run `bmad-code-review` with `fixes=handoff`, so the review changes no code: its lens subagents find issues, it triages them into `decision-needed`, `patch` and `defer`, and it writes a handoff block for the fix round. The review writes temp files and, in `_bmad-output/`, `deferred-work.md` and a `## Code Review` block in the plan; in CI these stay on the runner, and the comment holds every finding. In a session it runs the self-check commands and prints the review. In CI it runs non-interactively (`interactive=false`), does not run the self-check commands (the `check` job did) and posts one comment; the mode is chosen by the prompt, which carries the PR number and the count of earlier reviews. `--model` on the command line overrides the `model:` in an agent file, which is how the same file runs on Opus for a person and on Sonnet in CI. Models are pinned in the agent files and in the workflow variables; the rationale is in [ADR 0002](adr/0002-model-allocation.md).
 
 ## Workflows
 
@@ -61,8 +57,9 @@ A third workflow, `template-ci.yml`, runs this template's own tests and exists o
 
 - **`CLAUDE.md`**: project rules, the per-issue workflow and the self-check commands. `init.mjs` fills in its placeholders when a project is spawned.
 - **`docs/adr/`**: your project's decisions. The template's own synced decisions are in `docs/agentic/adr/` (see [decisions](decisions.md)).
-- **graphify**: if `graphify-out/GRAPH_REPORT.md` exists, `claude-dev` reads it first and then reads only the files it points to ([ADR 0006](adr/0006-knowledge-graph.md)). graphify is installed per project, not shipped ([vendoring](vendoring.md)).
-- **BMAD skills**: `bmad-agent-dev`, `bmad-build`, `bmad-qa-generate-e2e-tests` and `bmad-code-review` are used where installed. The other BMAD skills are removed in CI to save context.
+- **graphify**: if `graphify-out/` exists, `CLAUDE.md`'s Knowledge graph section tells every session, the CI runs included, to use the graph first and then read only the files it points to ([ADR 0006](adr/0006-knowledge-graph.md)). `claude-dev` itself gives no graph instruction; `bmad-build-auto` gets it from `CLAUDE.md`. graphify is installed per project, not shipped ([vendoring](vendoring.md)).
+- **BMAD skills**: `bmad-build-auto` does the dev run and `bmad-code-review` the review. `scripts/trim-skills.mjs` removes other skills in CI to save context, but always keeps BMAD's (`bmad`, `bmad-*`, `bmod-*`), which need each other to resolve.
+- **Ticket tree**: a project that plans with Sofia (`bmad-agent-po`) publishes its stories as issues with her GitHub store. Sofia commits the tree in `_bmad-output/` but never pushes, so push it to the default branch after publishing. A CI run finds a ticket only in the tree on disk; when the tree is missing it builds from the issue text and says so in the PR.
 
 ## Telemetry and budget
 
@@ -70,7 +67,7 @@ Each job ends with `scripts/telemetry.mjs`, which reads the action's execution f
 
 ## Guardrails
 
-`permissions.deny` in `.claude/settings.json` and the `protect-paths` hook keep agents out of `_bmad/`, `_bmad-output/`, `.claude/` and `.github/workflows/`; `CODEOWNERS` makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/` and `CLAUDE.md` (not of `_bmad/` or `_bmad-output/`) ([ADR 0004](adr/0004-protected-paths.md)). The limits of these controls are in the [security model](security-model.md).
+`permissions.deny` in `.claude/settings.json` and the `protect-paths` hook keep agents out of `.claude/` and `.github/workflows/`; `CODEOWNERS` makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/`, `CLAUDE.md`, `AGENTS.md`, `_bmad/config.toml` and `_bmad/custom/` ([ADR 0004](adr/0004-protected-paths.md)). BMAD's skills write `_bmad/` and `_bmad-output/`, so neither is protected, and `_bmad-output/` has no owner ([ADR 0015](adr/0015-bmad-folders-unprotected.md)). The limits of these controls are in the [security model](security-model.md).
 
 ## Layers and ownership
 
@@ -79,7 +76,7 @@ Each job ends with `scripts/telemetry.mjs`, which reads the action's execution f
 | Layer | Owner | Examples | Updated by |
 |---|---|---|---|
 | `agentic` | the template | `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json`, workflows, `scripts/`, `tests/agentic/`, `docs/agentic/`, `layers.json` | `sync.mjs`, reviewed as a normal PR |
-| `vendored` | upstream (BMAD, graphify) | `_bmad/`, `.claude/skills/bmad-*`, `.claude/skills/graphify` | installed at the version pinned in `vendor.json` |
+| `vendored` | upstream (BMAD, graphify) | `_bmad/`, BMAD's skills (`bmad`, `bmad-*`, `bmod-*` under `.agents/skills/` and `.claude/skills/`), `skills-lock.json`, `.claude/skills/graphify` | installed at the version pinned in `vendor.json` |
 | `project` | your project | `src/`, `tests/` (except `tests/agentic/`), `docs/adr/`, `_bmad-output/` | you |
 | seeded | your project, copied once | `CLAUDE.md`, `README.md`, `.github/CODEOWNERS`, `vendor.json`, `ci.yml` | you; sync never overwrites them |
 | `template-only` | the template | the changelog, design documents, release script, contributor and fork docs | removed by `init.mjs` in a spawned project |

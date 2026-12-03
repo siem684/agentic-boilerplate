@@ -55,8 +55,25 @@ test("architecture.md names every agent and workflow", () => {
   assert.ok(existsSync(`${root}docs/agentic/architecture.md`), "docs/agentic/architecture.md is missing");
   const text = read("docs/agentic/architecture.md");
   const agents = readdirSync(`${root}.claude/agents`).filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
-  assert.ok(agents.length >= 5);
+  assert.ok(agents.length >= 2);
   for (const name of [...agents, "claude.yml", "ci.yml"]) assert.ok(text.includes(name), `architecture.md does not mention ${name}`);
+});
+
+test("vendoring.md lists BMAD v7's prerequisites and says to update BMAD through the pin", () => {
+  const text = read("docs/agentic/vendoring.md");
+  assert.match(text, /Node 22\+/);
+  assert.match(text, /`uv`.*Python 3\.11\+/);
+  assert.match(text, /--copy/);
+  assert.match(text, /`gh` 2\.94\+/);
+  assert.match(text, /bmad migrate method/);
+  assert.match(text, /update offer/i, "warn against the bmad skill's own update offer");
+  assert.match(text, /vendor\.json/);
+});
+
+test("ADR 0015 (BMAD's folders unprotected) exists and ADR 0004 links it", () => {
+  const adr = readdirSync(`${root}docs/agentic/adr`).find((f) => f.startsWith("0015-"));
+  assert.ok(adr, "docs/agentic/adr/0015-*.md is missing");
+  assert.ok(read("docs/agentic/adr/0004-protected-paths.md").includes(`(${adr})`), "ADR 0004 does not link ADR 0015");
 });
 
 test("security-model.md states the spend model", () => {

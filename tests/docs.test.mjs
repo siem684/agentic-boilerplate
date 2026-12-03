@@ -76,6 +76,28 @@ test("no synced document is still marked 'to confirm' (the owner confirmed the r
   }
 });
 
+// ADR 0015: `_bmad/` and `_bmad-output/` are no longer protected, so no document lists them with `.claude/`.
+test("no document still lists BMAD's folders as protected paths", () => {
+  for (const f of [
+    "CLAUDE.md",
+    "README.md",
+    "CONTRIBUTING.md",
+    "docs/agentic/architecture.md",
+    "docs/agentic/decisions.md",
+    "docs/agentic/security-model.md",
+  ]) {
+    assert.doesNotMatch(read(f), /`_bmad-output\/`,? (?:and |or )?`\.claude\/`/, f);
+  }
+});
+
+test("README.md lists BMAD v7's prerequisites", () => {
+  const text = read("README.md");
+  assert.match(text, /Node 22\+/);
+  assert.match(text, /`uv`.*Python 3\.11\+/);
+  assert.match(text, /--copy/);
+  assert.match(text, /`gh` 2\.94\+/);
+});
+
 test("README.md links the synced docs index", () => {
   const links = resolved("README.md");
   for (const f of ["docs/agentic/README.md", "docs/agentic/security-model.md", "docs/agentic/register.md"]) {

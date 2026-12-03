@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // check.mjs: report whether a spawned project is ready to use. Read-only: it
-// changes nothing and only calls `gh` to list secret and variable names.
+// changes nothing. It calls `gh` to list secret and variable names, and `uv`
+// to check that BMAD's skills can run when BMAD is installed.
 //
 //   node scripts/check.mjs [--offline]     # exit 1 if something blocks use
 //
@@ -49,6 +50,33 @@ if (existsSync(join(root, "vendor.json"))) {
   if (r.status !== 0) blocking++;
 } else {
   console.log("  skipped: no vendor.json");
+}
+
+// BMAD v7 skills start with `uv run` and stop when uv is missing; its scripts need Python 3.11+.
+// BMAD counts as installed when a file of its `detect` rules in vendor.json exists.
+const bmadFiles = () => {
+  try {
+    const bmad = JSON.parse(read("vendor.json")).components?.bmad;
+    return bmad ? [bmad.detect].flat().flatMap((r) => [r.file].flat()) : [];
+  } catch {
+    return [];
+  }
+};
+if (bmadFiles().some((f) => existsSync(join(root, f)))) {
+  console.log("Tools for BMAD");
+  const uv = spawnSync("uv", ["--version"], { encoding: "utf8" });
+  if (uv.status !== 0) {
+    blocking++;
+    console.log("  MISSING          uv  required: BMAD skills run through `uv run` (with Python 3.11+); install from https://docs.astral.sh/uv/");
+  } else {
+    console.log(`  ok               ${uv.stdout.trim()}`);
+    const py = spawnSync("uv", ["python", "find", ">=3.11"], { encoding: "utf8" });
+    console.log(
+      py.status === 0
+        ? `  ok               Python 3.11+ (${py.stdout.trim()})`
+        : "  not found        Python 3.11+: uv downloads one on first use unless Python downloads are turned off (`uv python install 3.11`)"
+    );
+  }
 }
 
 console.log("Repository secrets and variables");

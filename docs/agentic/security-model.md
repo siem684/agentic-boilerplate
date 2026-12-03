@@ -33,21 +33,23 @@ The supported model for someone outside the maintainers is to work from a **fork
 
 | Control | What it does | Limit |
 |---|---|---|
-| Protected paths: `permissions.deny` plus the `protect-paths` hook | File tools cannot edit `_bmad/`, `_bmad-output/`, `.claude/` or `.github/workflows/` ([ADR 0004](adr/0004-protected-paths.md)). | Bash is checked by pattern only; see known gaps. |
+| Protected paths: `permissions.deny` plus the `protect-paths` hook | File tools cannot edit `.claude/` or `.github/workflows/` ([ADR 0004](adr/0004-protected-paths.md)). | Bash is checked by pattern only; see known gaps. BMAD's `_bmad/` and `_bmad-output/` are writable on purpose ([ADR 0015](adr/0015-bmad-folders-unprotected.md)). |
 | No merge; force-push denied in common forms | No merge command is in the `--allowedTools` lists, and `settings.json` denies `gh pr merge`, `git push --force…` and `git push -f…`. | `git push` is allowed, and the deny rules match only those prefixes: `git push origin main --force` or `git push origin +main` are not caught. See known gaps. |
-| `CODEOWNERS` | Makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/` and `CLAUDE.md`. | Advisory without branch protection. |
+| `CODEOWNERS` | Makes the owner the reviewer of `.github/`, `.claude/`, `docs/adr/`, `CLAUDE.md`, `AGENTS.md`, `_bmad/config.toml` and `_bmad/custom/`. | Advisory without branch protection. |
 | Actions pinned by commit SHA | A moved tag cannot change what runs. | Upgrades are manual (`node scripts/staleness.mjs` reports them). |
-| Trimmed skills in CI | Only four BMAD skills are loaded: less context, fewer surprises. | Not a security boundary. |
+| Trimmed skills in CI | Skills off the keep list are removed for the job, except BMAD's: less context, fewer surprises. | Not a security boundary. |
 | Turn and time limits | Bound one run. | Do not bound the number of runs. |
 | Budget alert | Reports an overrun after the run. | Does not stop anything. |
 | Review loop count | The workflow counts earlier reviews, so the model cannot loop itself. | One automated fix round is allowed by design. |
-| Independent review | The review job reads the PR without editing files. | A model's opinion, not a gate. |
+| Independent review | The review job runs `bmad-code-review` on the PR and edits no project files. It writes only the review's own files, which stay on the runner; with `contents: read` and no push it cannot change the PR. | A model's opinion, not a gate. |
 
 ## Known gaps
 
 - **Write access is trust in the key.** See above. There is no per-user or per-day limit in the template.
 - **Budget caps alert after the fact.** A run can cost more than the cap before anyone is told ([ADR 0003](adr/0003-budget-cap-and-loop-limits.md)).
+- **Agents can change BMAD's config and customisations.** `_bmad/custom/` can change how BMAD's skills build and review. `CODEOWNERS` names these files, but it is advisory without branch protection, so this relies on the owner reading such PRs ([ADR 0015](adr/0015-bmad-folders-unprotected.md)).
 - **The Bash hook is best effort.** It catches the obvious ways to write to a protected path, not writes through an interpreter or a path assembled at run time ([ADR 0004](adr/0004-protected-paths.md)).
+- **`uv run` is unrestricted code execution, in the review job too.** BMAD's skills need it, and it runs any script (`uv run python -c …`). Before BMAD v7 the review job could run only `gh` and `git` read commands. Now code it runs can use the job's token, which `actions/checkout` keeps in `.git/config`, and the Bash hook does not see writes made through it. `contents: read` still keeps the review from pushing.
 - **`scripts/` is not protected.** An agent can edit the scripts that run in CI ([ADR 0004](adr/0004-protected-paths.md)).
 - **Force-push is denied only by prefix.** See the controls table. With no branch protection the default branch can be rewritten by a push the deny rules do not match.
 - **No branch protection on private repositories on a free plan.** Nothing on GitHub technically blocks a push or merge to the default branch there; `git push` is allowed to the agent ([ADR 0004](adr/0004-protected-paths.md)).
@@ -56,6 +58,6 @@ The supported model for someone outside the maintainers is to work from a **fork
 
 ## Residual risk
 
-If the agent is wrong, confused or manipulated, it can still: read the repository and the issue it was given; push branches and open or comment on PRs and issues; change files outside the protected paths, including `scripts/` and the tests; and run code through `node`, `npm` and `npx` on the job's runner, which also holds the key and a token with `contents: write` and `pull-requests: write`. Because that code is not sandboxed, treat the denial of merge and force-push as a strong default and not as a barrier, and do not assume the key is out of reach of code the agent runs. What it cannot do on its own authority is merge: a human reads the PR first, and that review is the control the rest depends on.
+If the agent is wrong, confused or manipulated, it can still: read the repository and the issue it was given; push branches and open or comment on PRs and issues; change files outside the protected paths, including `scripts/` and the tests; and run code through `node`, `npm`, `npx` and `uv run` on the job's runner, which also holds the key and a token with `contents: write` and `pull-requests: write`. Because that code is not sandboxed, treat the denial of merge and force-push as a strong default and not as a barrier, and do not assume the key is out of reach of code the agent runs. What it cannot do on its own authority is merge: a human reads the PR first, and that review is the control the rest depends on.
 
 To report a vulnerability in the template, see `SECURITY.md` in the template repository.

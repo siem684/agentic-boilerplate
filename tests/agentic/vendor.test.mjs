@@ -104,3 +104,20 @@ test("verify reports BMAD missing, with the install command, when neither layout
   assert.match(r.stdout, /bmad: not installed/);
   assert.match(r.stdout, /npx bmad-method@\S+ install/);
 });
+
+// The pin itself (#29): a v7.1.0 install passes, a v6.12 install fails and is told how to install.
+const v7Toml = (v) => `[bmod]\ncode = "method"\nversion = "${v}"\n`;
+
+test("verify passes BMAD on a v7.1.0 install", () => {
+  const root = setupBmad({ ".claude/skills/bmod-method/bmod.toml": v7Toml("7.1.0") });
+  const r = run(root, "verify");
+  assert.match(r.stdout, /bmad 7\.1\.0: ok/);
+});
+
+test("verify fails BMAD on a v6.12 install and prints the v7.1.0 install command", () => {
+  const root = setupBmad({ "_bmad/_config/manifest.yaml": "installation:\n  version: 6.12.0\n" });
+  const r = run(root, "verify");
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /bmad: installed 6\.12\.0, pinned 7\.1\.0/);
+  assert.match(r.stdout, /npx bmad-method@7\.1\.0 install -m method -t claude-code -y/);
+});

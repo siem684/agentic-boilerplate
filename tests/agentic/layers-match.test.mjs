@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { matches, owns } from "../../scripts/layers.mjs";
 
 test("an exact path matches only itself", () => {
@@ -24,6 +25,25 @@ test("* matches within one path segment", () => {
 test("regex characters in a pattern are literal", () => {
   assert.ok(matches(".github/ISSUE_TEMPLATE/**", ".github/ISSUE_TEMPLATE/bug.md"));
   assert.ok(!matches(".github/ISSUE_TEMPLATE/**", "xgithub/ISSUE_TEMPLATE/bug.md"));
+});
+
+test("the real vendored layer owns every BMAD v7 install path, and nothing next to it", () => {
+  const { layers } = JSON.parse(readFileSync(new URL("../../layers.json", import.meta.url), "utf8"));
+  for (const p of [
+    "_bmad/config.toml",
+    ".agents/skills/bmad/SKILL.md",
+    ".agents/skills/bmad-build-auto/SKILL.md",
+    ".agents/skills/bmod-method/bmod.toml",
+    ".claude/skills/bmad/SKILL.md",
+    ".claude/skills/bmad-code-review/SKILL.md",
+    ".claude/skills/bmod-core-tools/bmod.toml",
+    "skills-lock.json",
+  ]) {
+    assert.ok(owns(layers.vendored, p), `${p} should be vendored`);
+  }
+  for (const p of [".agents/skills/other/SKILL.md", ".agents/skills/bmadx/SKILL.md", "_bmad/custom/x.toml"]) {
+    assert.ok(!owns(layers.vendored, p), `${p} should not be vendored`);
+  }
 });
 
 test("owns honours exclude", () => {
