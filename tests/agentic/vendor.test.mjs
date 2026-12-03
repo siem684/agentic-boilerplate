@@ -121,3 +121,23 @@ test("verify fails BMAD on a v6.12 install and prints the v7.1.0 install command
   assert.match(r.stdout, /bmad: installed 6\.12\.0, pinned 7\.1\.0/);
   assert.match(r.stdout, /npx bmad-method@7\.1\.0 install -m method -t claude-code -y/);
 });
+
+test("verify names the files to revert after a hand-run install", () => {
+  const root = setupBmad({});
+  const r = run(root, "verify");
+  assert.match(r.stdout, /fix: uv tool install graphifyy\S+ && graphify install --project\r?\n\s+then undo its changes to: CLAUDE\.md, /);
+  assert.equal(r.stdout.match(/then undo/g).length, 1, "only the component with `restore`");
+});
+
+// init.mjs runs these strings as they are (#23): no notes in them, and each one names the pin.
+test("every install command in vendor.json is runnable and names the pinned version", () => {
+  const { components } = JSON.parse(readFileSync(REAL_VENDOR, "utf8"));
+  for (const [name, c] of Object.entries(components)) {
+    for (const cmd of [c.install, c.installWithPipx].filter(Boolean)) {
+      assert.ok(cmd.includes(c.version), `${name}: ${cmd}`);
+      assert.doesNotMatch(cmd, /[()]/, `${name}: ${cmd}`);
+    }
+  }
+  assert.ok(components.graphify.installWithPipx.startsWith("pipx "));
+  assert.deepEqual(components.graphify.restore, ["CLAUDE.md", ".claude/settings.json", ".claude/CLAUDE.md"]);
+});

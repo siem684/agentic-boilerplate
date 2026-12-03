@@ -248,3 +248,193 @@ test("a failing lean step is a warning; init still exits 0", () => {
   assert.match(r.stderr, /warning: the lean step failed/);
   assert.equal(read(root, "CLAUDE.md"), "# Demo\n\nA demo app.\n\nRun: npm test\n");
 });
+
+// The install step (install.mjs). `uv`, `pipx`, `npx` and `graphify` are stubs on a PATH
+// that holds nothing else, so nothing is ever really installed.
+const STUB = `
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+const [name, ...args] = process.argv.slice(2);
+if (args[0] === "--version") process.exit(0);
+appendFileSync(process.env.STUB_LOG, [name, ...args].join(" ") + "\\n");
+if (name === "npx") {
+  mkdirSync("_demo", { recursive: true });
+  writeFileSync("_demo/bmad", "version: 1.0.0\\n");
+}
+// Like \`graphify install --project\`: a skill, plus edits to files the template owns.
+if (name === "graphify") {
+  mkdirSync(".claude/skills/graphify", { recursive: true });
+  writeFileSync(".claude/skills/graphify/.graphify_version", "2.0.0\\n");
+  appendFileSync("CLAUDE.md", "\\n## graphify\\n");
+  writeFileSync(".claude/settings.json", '{"hooks":"graphify"}');
+  writeFileSync(".claude/CLAUDE.md", "# graphify\\n");
+}
+// After the writes, so a failing install can leave edits behind.
+if (process.env.STUB_FAIL === name) process.exit(1);
+`;
+
+function stubs(...names) {
+  const dir = tempDir("init-stubs-");
+  const script = join(dir, "stub.mjs");
+  writeFileSync(script, STUB);
+  for (const n of names) {
+    if (process.platform === "win32") writeFileSync(join(dir, `${n}.cmd`), `@"${process.execPath}" "${script}" ${n} %*\r\n`);
+    else writeFileSync(join(dir, n), `#!/bin/sh\nexec "${process.execPath}" "${script}" ${n} "$@"\n`, { mode: 0o755 });
+  }
+  return dir;
+}
+
+const COMPONENTS = {
+  bmad: {
+    version: "1.0.0",
+    source: { type: "npm", package: "demo" },
+    install: "npx demo-bmad@1.0.0 install -y",
+    detect: { file: "_demo/bmad", pattern: "version: (\\S+)" },
+  },
+  graphify: {
+    version: "2.0.0",
+    source: { type: "pypi", package: "demo-graph" },
+    install: "uv tool install demo-graph==2.0.0 && graphify install --project",
+    installWithPipx: "pipx install demo-graph==2.0.0 && graphify install --project",
+    restore: ["CLAUDE.md", ".claude/settings.json", ".claude/CLAUDE.md"],
+    detect: { file: ".claude/skills/graphify/.graphify_version", pattern: "^(\\S+)" },
+  },
+};
+const SETTINGS = '{"permissions":{}}\n';
+const FILLED = "# Demo\n\nA demo app.\n\nRun: npm test\n";
+
+function installable(components = COMPONENTS) {
+  const root = spawned();
+  writeFileSync(join(root, "vendor.json"), JSON.stringify({ schemaVersion: 1, components }));
+  mkdirSync(join(root, ".claude"));
+  writeFileSync(join(root, ".claude/settings.json"), SETTINGS);
+  return root;
+}
+
+function install(root, tools, { args = ["--install", "recommended"], env: extra = {} } = {}) {
+  const bin = stubs(...tools);
+  const log = join(bin, "log");
+  writeFileSync(log, "");
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== "PATH"));
+  const r = spawnSync(process.execPath, [SCRIPT, "--root", root, ...INIT, ...args], {
+    encoding: "utf8",
+    env: { ...env, PATH: bin, STUB_LOG: log, ...extra },
+  });
+  const ran = readFileSync(log, "utf8").split("\n").filter(Boolean);
+  return { ...r, ran };
+}
+const ALL = ["uv", "pipx", "npx", "graphify"];
+const BMAD_RUN = "npx demo-bmad@1.0.0 install -y";
+const UV_RUN = ["uv tool install demo-graph==2.0.0", "graphify install --project"];
+const NEEDS_BMAD = /CI dev loop and review need BMAD/;
+const COMMIT = /Commit the installed files/;
+
+test("--install recommended runs each component's install command from vendor.json, then verify", () => {
+  const root = installable();
+  const r = install(root, ALL);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.ran, [BMAD_RUN, ...UV_RUN]);
+  assert.match(r.stdout, /bmad 1\.0\.0: ok[\s\S]*graphify 2\.0\.0: ok/);
+  assert.match(r.stdout, COMMIT);
+  assert.doesNotMatch(r.stdout, NEEDS_BMAD);
+});
+
+test("a changed vendor.json changes the command that runs", () => {
+  const root = installable({ bmad: { ...COMPONENTS.bmad, install: "npx demo-bmad@9.9.9 other" } });
+  const r = install(root, ALL);
+  assert.deepEqual(r.ran, ["npx demo-bmad@9.9.9 other"]);
+});
+
+test("without uv or pipx, both are skipped with the missing tool and the commands", () => {
+  const root = installable();
+  const r = install(root, ["npx", "graphify"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.ran, []);
+  assert.match(r.stdout, /bmad: skipped, missing uv\b/);
+  assert.match(r.stdout, /graphify: skipped, missing uv or pipx/);
+  assert.ok(r.stdout.includes(COMPONENTS.bmad.install), r.stdout);
+  assert.ok(r.stdout.includes(COMPONENTS.graphify.install), r.stdout);
+  assert.match(r.stdout, /then undo its changes to: CLAUDE\.md, \.claude\/settings\.json, \.claude\/CLAUDE\.md/);
+  assert.match(r.stdout, NEEDS_BMAD);
+});
+
+test("with pipx but no uv, graphify is installed with pipx and BMAD is skipped", () => {
+  const root = installable();
+  const r = install(root, ["pipx", "npx", "graphify"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.ran, ["pipx install demo-graph==2.0.0", "graphify install --project"]);
+  assert.match(r.stdout, /bmad: skipped, missing uv\b/);
+});
+
+test("a failing install command is a warning; init still exits 0 and goes on", () => {
+  const root = installable();
+  const r = install(root, ALL, { env: { STUB_FAIL: "npx" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /warning: bmad: the install failed/);
+  assert.ok(r.stderr.includes(BMAD_RUN), r.stderr);
+  assert.deepEqual(r.ran, [BMAD_RUN, ...UV_RUN]);
+});
+
+test("the files in `restore` are put back as they were; the skill stays", () => {
+  const root = installable();
+  const r = install(root, ALL);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(root, "CLAUDE.md"), FILLED);
+  assert.equal(read(root, ".claude/settings.json"), SETTINGS);
+  assert.ok(!existsSync(join(root, ".claude/CLAUDE.md")));
+  assert.ok(existsSync(join(root, ".claude/skills/graphify/.graphify_version")));
+});
+
+test("`restore` also applies when the install fails halfway", () => {
+  const root = installable();
+  const r = install(root, ALL, { env: { STUB_FAIL: "graphify" } });
+  assert.match(r.stderr, /warning: graphify: the install failed/);
+  assert.equal(read(root, "CLAUDE.md"), FILLED);
+  assert.equal(read(root, ".claude/settings.json"), SETTINGS);
+  assert.ok(!existsSync(join(root, ".claude/CLAUDE.md")));
+});
+
+test("a `restore` path outside the project is refused and that component is not installed", () => {
+  const root = installable({ graphify: { ...COMPONENTS.graphify, restore: ["../outside.md"] } });
+  const r = install(root, ALL);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.ran, []);
+  assert.match(r.stderr, /outside the project/);
+});
+
+test("a component already at the pinned version is not installed again", () => {
+  const root = installable();
+  mkdirSync(join(root, "_demo"));
+  writeFileSync(join(root, "_demo/bmad"), "version: 1.0.0\n");
+  const r = install(root, ALL);
+  assert.deepEqual(r.ran, UV_RUN);
+  assert.match(r.stdout, /bmad: already installed/);
+  assert.doesNotMatch(r.stdout, NEEDS_BMAD);
+});
+
+for (const [label, args] of [["--install off", ["--install", "off"]], ["no terminal and no flag", []]]) {
+  test(`${label}: no install command runs; the commands are printed`, () => {
+    const root = installable();
+    const r = install(root, ALL, { args });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(r.ran, []);
+    assert.ok(r.stdout.includes(COMPONENTS.bmad.install), r.stdout);
+    assert.ok(r.stdout.includes(COMPONENTS.graphify.install), r.stdout);
+    assert.match(r.stdout, NEEDS_BMAD);
+    assert.match(r.stdout, COMMIT);
+  });
+}
+
+test("install.mjs run on its own refuses an invalid --install value", () => {
+  const script = fileURLToPath(new URL("../../scripts/install.mjs", import.meta.url));
+  const r = spawnSync(process.execPath, [script, "--root", installable(), "--install", "maybe"], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /--install must be recommended or off/);
+});
+
+test("init rejects an invalid --install value and changes nothing", () => {
+  const root = spawned();
+  const r = run(root, ...INIT, "--install", "maybe");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--install must be recommended or off/);
+  assert.match(read(root, "CLAUDE.md"), /\{\{PROJECT_NAME\}\}/);
+});

@@ -1,11 +1,11 @@
 {
-  "$comment": "Pinned versions of external components. Not vendored as files: each project installs them with the command below. Checked by scripts/vendor.mjs verify. See docs/agentic/vendoring.md.",
+  "$comment": "Pinned versions of external components. Not vendored as files: init.mjs installs them with the command below. Checked by scripts/vendor.mjs verify. `restore` lists files the installer edits that are put back afterwards. See docs/agentic/vendoring.md.",
   "schemaVersion": 1,
   "components": {
     "bmad": {
       "version": "7.1.0",
       "source": { "type": "npm", "package": "bmad-method" },
-      "install": "npx bmad-method@7.1.0 install -m method -t claude-code -y   (add --copy where symlinks fail, e.g. Windows without symlink rights)",
+      "install": "npx bmad-method@7.1.0 install -m method -t claude-code -y",
       "detect": [
         { "file": [".agents/skills/bmod-method/bmod.toml", ".claude/skills/bmod-method/bmod.toml"], "pattern": "(?:^|\\n)version\\s*=\\s*\"([^\"]+)\"" },
         { "file": "_bmad/_config/manifest.yaml", "pattern": "installation:\\s*\\n\\s*version:\\s*(\\S+)" }
@@ -14,7 +14,9 @@
     "graphify": {
       "version": "0.9.1",
       "source": { "type": "pypi", "package": "graphifyy", "repo": "https://github.com/Graphify-Labs/graphify" },
-      "install": "uv tool install graphifyy==0.9.1 && graphify install --project   (or pipx instead of uv)",
+      "install": "uv tool install graphifyy==0.9.1 && graphify install --project",
+      "installWithPipx": "pipx install graphifyy==0.9.1 && graphify install --project",
+      "restore": ["CLAUDE.md", ".claude/settings.json", ".claude/CLAUDE.md"],
       "detect": { "file": ".claude/skills/graphify/.graphify_version", "pattern": "^\\s*(\\S+)" }
     }
   }

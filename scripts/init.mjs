@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // init.mjs: fill in the template placeholders of a freshly spawned project.
 // Safe to re-run: once the placeholders are gone it changes none of them and only
-// repeats the lean step (see below).
+// repeats the lean and install steps (see below).
 //
 //   node scripts/init.mjs --name <n> --description <d> --owner <@user|@org/team> --check "<cmd>"
 //
 // Inputs are validated first; nothing is written if any is invalid. The owner is
 // also looked up with `gh api` (a warning if that is not possible).
 // Options: --root <dir> (default: current directory); --offline skips the `gh` lookup.
-// Last step: the lean chooser (lean.mjs) for this developer's .claude/settings.local.json.
+// Then the lean chooser (lean.mjs) for this developer's .claude/settings.local.json.
 // --lean recommended|off, --inventory <file> and --home <dir> are passed on to it; without
 // --lean and without a terminal it is skipped. A failing lean step is only a warning.
+// Last step: install the components pinned in vendor.json (install.mjs). --install
+// recommended|off is passed on to it; without --install it asks, and without a terminal
+// it installs nothing. A skipped or failed install is not an error.
 // Afterwards run `node scripts/check.mjs` to see what is still missing.
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -33,10 +36,16 @@ for (const f of ["--lean", "--inventory", "--home"]) {
   const v = take(f);
   if (v !== undefined) leanArgs.push(f, v);
 }
-const lean = leanArgs[leanArgs.indexOf("--lean") + 1];
-if (leanArgs.includes("--lean") && !["recommended", "off"].includes(lean)) {
-  console.error("--lean must be recommended or off");
-  process.exit(1);
+const installAt = args.indexOf("--install");
+const installArgs = installAt === -1 ? [] : args.splice(installAt, 2);
+for (const [flag, value] of [
+  ["--lean", leanArgs.includes("--lean") ? [leanArgs[leanArgs.indexOf("--lean") + 1]] : []],
+  ["--install", installArgs.length ? [installArgs[1]] : []],
+]) {
+  if (value.length && !["recommended", "off"].includes(value[0])) {
+    console.error(`${flag} must be recommended or off`);
+    process.exit(1);
+  }
 }
 const flags ={ PROJECT_NAME: "--name", PROJECT_DESCRIPTION: "--description", OWNER: "--owner", CHECK_COMMANDS: "--check" };
 const values = Object.fromEntries(Object.entries(flags).map(([k, f]) => [k, take(f)]));
@@ -44,7 +53,7 @@ const values = Object.fromEntries(Object.entries(flags).map(([k, f]) => [k, take
 const missing = Object.keys(values).filter((k) => !values[k]);
 if (missing.length) {
   console.error(`Missing: ${missing.map((k) => flags[k]).join(", ")}`);
-  console.error('Usage: init.mjs --name <n> --description <d> --owner <@user> --check "<cmd>" [--lean recommended|off]');
+  console.error('Usage: init.mjs --name <n> --description <d> --owner <@user> --check "<cmd>" [--lean recommended|off] [--install recommended|off]');
   process.exit(1);
 }
 
@@ -121,11 +130,15 @@ for (const [pattern, target, isDir] of templateOnly.filter(([, target]) => exist
 }
 if (!out.length) console.log("nothing to do: no placeholders left");
 
-// Last, after all of init's own writes: let this developer choose what loads (lean.mjs).
-const leanScript = join(dirname(fileURLToPath(import.meta.url)), "lean.mjs");
-if (existsSync(leanScript)) {
-  const r = spawnSync(process.execPath, [leanScript, "--root", root, ...leanArgs], { stdio: "inherit" });
-  if (r.status !== 0) console.warn("warning: the lean step failed; the project is initialised. Rerun it with: node scripts/run.mjs lean");
+// After all of init's own writes: let this developer choose what loads (lean.mjs), then
+// install the pinned components (install.mjs).
+function step(name, stepArgs, hint) {
+  const script = join(dirname(fileURLToPath(import.meta.url)), `${name}.mjs`);
+  if (!existsSync(script)) return;
+  const r = spawnSync(process.execPath, [script, "--root", root, ...stepArgs], { stdio: "inherit" });
+  if (r.status !== 0) console.warn(`warning: the ${name} step failed; the project is initialised. ${hint}`);
 }
+step("lean", leanArgs, "Rerun it with: node scripts/run.mjs lean");
+step("install", installArgs, "See what is missing with: node scripts/vendor.mjs verify");
 console.log("Next: node scripts/check.mjs");
 console.log("Then: run the bmad-project-context skill once, so BMAD adopts CLAUDE.md into an AGENTS.md block (see README).");

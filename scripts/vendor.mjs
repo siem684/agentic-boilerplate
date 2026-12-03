@@ -53,6 +53,7 @@ switch (cmd) {
           : `${n}: installed ${found}, pinned ${c.version}`
       );
       console.log(`  fix: ${c.install}`);
+      if (c.restore) console.log(`  then undo its changes to: ${c.restore.join(", ")}`);
     }
     process.exit(bad ? 1 : 0);
   }
