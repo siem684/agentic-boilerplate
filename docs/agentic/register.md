@@ -42,6 +42,7 @@ How to read the groups: **proven** means used in other projects; **prescribed, n
 | `sync` | Bring a spawned project's agentic layer up to a release as a normal PR. | Unit and integration tests. |
 | `release`, `run`, `report` | Tag a release; list the commands; summarise telemetry. | Unit tests. |
 | `lean` | Turn off, per project and per item, what a developer's own setup loads ([ADR 0011](adr/0011-lean-per-project-settings.md)). | Unit tests, and one run by the owner in a spawned scratch project: about 17.4k fewer input tokens per request on the owner's setup. |
+| Security checks | A secret scan in CI, the security rules and a review job without write access to contents ([ADR 0012](adr/0012-security-posture.md), [ADR 0013](adr/0013-actions-pinned-by-sha.md), [ADR 0014](adr/0014-security-checks-and-dependencies.md)). | Tests on the files' content. Neither the scan job nor the token's lower permission has run in CI. |
 
 ## Not adopted yet
 

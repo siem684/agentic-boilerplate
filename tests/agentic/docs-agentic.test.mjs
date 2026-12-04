@@ -92,6 +92,17 @@ test("every synced ADR has an Alternatives section", () => {
   for (const f of adrFiles()) assert.match(read(`docs/agentic/adr/${f}`), /^##\s+Alternatives/m, `${f} has no "## Alternatives" section`);
 });
 
+test("ADRs 0012-0014 record the security posture and decisions.md has a row for each", () => {
+  const decisions = read("docs/agentic/decisions.md");
+  for (const f of ["0012-security-posture.md", "0013-actions-pinned-by-sha.md", "0014-security-checks-and-dependencies.md"]) {
+    assert.ok(adrFiles().includes(f), f);
+    assert.ok(decisions.split("\n").some((l) => l.startsWith("|") && l.includes(`adr/${f}`)), `no row for ${f}`);
+  }
+  const posture = read("docs/agentic/adr/0012-security-posture.md");
+  for (const needle of [/ANTHROPIC_API_KEY/, /network/i, /human/i, /_bmad/, /uv run/, /additional_permissions/, /persist-credentials/]) assert.match(posture, needle);
+  assert.doesNotMatch(decisions, /^- \*\*GitHub Actions are pinned/m);
+});
+
 test("decisions.md lists every ADR in docs/agentic/adr", () => {
   assert.ok(existsSync(`${root}docs/agentic/decisions.md`), "docs/agentic/decisions.md is missing");
   const text = read("docs/agentic/decisions.md");
