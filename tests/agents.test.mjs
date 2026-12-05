@@ -117,3 +117,25 @@ test("reviewer.md says in its frontmatter that --model overrides its model", () 
   assert.match(frontmatter, /^model: claude-opus-5-5$/m);
   assert.match(frontmatter, /^#.*--model.*overrid/im);
 });
+
+// #25: the security rules are seeded in CLAUDE.md, and the owner reviews dependency files.
+test("CLAUDE.md has a Security rules section with the defaults", () => {
+  const section = claudeMd.split(/^## Security rules$/m)[1]?.split(/^## /m)[0] ?? "";
+  for (const needle of [/secrets/i, /dependency/i, /uv run --with/, /npx/, /refused access/i, /malformed input/i, /gitleaksignore/, /approved libraries/i]) {
+    assert.match(section, needle);
+  }
+});
+
+test("CODEOWNERS names the owner for dependency manifests, lockfiles and the gitleaks files", () => {
+  const codeowners = readFileSync(new URL("../.github/CODEOWNERS", import.meta.url), "utf8");
+  const owned = codeowners.split("\n").map((l) => l.trim()).filter((l) => l.endsWith("{{OWNER}}")).map((l) => l.split(/ +/)[0]);
+  for (const p of [
+    "package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+    "pyproject.toml", "requirements*.txt", "uv.lock", "poetry.lock", "Pipfile", "Pipfile.lock",
+    "go.mod", "go.sum", "Cargo.toml", "Cargo.lock",
+    "pom.xml", "*.gradle", "*.gradle.kts", "gradle.lockfile", "libs.versions.toml",
+    "*.csproj", "*.fsproj", "*.vbproj", "packages.config", "packages.lock.json", "Directory.Packages.props",
+    "Gemfile", "Gemfile.lock", "*.gemspec", "composer.json", "composer.lock",
+    ".gitleaksignore", ".gitleaks.toml",
+  ]) assert.ok(owned.includes(p), p);
+});
