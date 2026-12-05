@@ -109,3 +109,8 @@ test("README.md says which repository settings to turn on, and what gitleaks cov
   const text = read("README.md");
   for (const needle of [/secret scanning/i, /push protection/i, /Dependabot alerts/, /private/i, /gitleaks/]) assert.match(text, needle);
 });
+
+test("the changelog tells existing projects what to copy for the security work (#25)", () => {
+  const unreleased = read("CHANGELOG.md").split("## [Unreleased]")[1].split("## [0.3.0]")[0];
+  for (const needle of [/gitleaks/, /\.gitleaksignore/, /rotate/i, /## Security rules/, /additional_permissions/]) assert.match(unreleased, needle);
+});
