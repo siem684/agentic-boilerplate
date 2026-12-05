@@ -114,3 +114,9 @@ test("the changelog tells existing projects what to copy for the security work (
   const unreleased = read("CHANGELOG.md").split("## [Unreleased]")[1].split("## [0.3.0]")[0];
   for (const needle of [/gitleaks/, /\.gitleaksignore/, /rotate/i, /## Security rules/, /additional_permissions/]) assert.match(unreleased, needle);
 });
+
+test("the Action required line covers a customised hook, the stopped review and where the settings are (#25)", () => {
+  const unreleased = read("CHANGELOG.md").split("## [Unreleased]")[1].split("## [0.3.0]")[0];
+  const action = unreleased.split("\n").find((l) => l.startsWith("**Action required:**"));
+  for (const needle of [/protect-paths\.mjs` as a conflict/, /exit 2/, /review job does not run/, /template's \[README\]\(README\.md\)/]) assert.match(action, needle);
+});
