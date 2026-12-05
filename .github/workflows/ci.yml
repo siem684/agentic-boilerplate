@@ -29,10 +29,32 @@ jobs:
         run: |
           {{CHECK_COMMANDS}}
 
+  # Secret scan. A job of its own, so replacing the steps of `check` cannot drop it.
+  # Linux x64 runner. It also runs in the template repository.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan the history for secrets
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --log-opts=HEAD .
+
   review:
     # Fork PRs get no secrets; only branches of this repository are reviewed.
     if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'claude/') && github.event.pull_request.head.repo.full_name == github.repository }}
-    needs: [check]
+    needs: [check, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -67,6 +89,10 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # PR's are being opened by claude[bot]; without this the action will refuse the run.
           allowed_bots: "claude,github-actions"
+          # The action's own app token can write contents by default, and this job's permissions: block does
+          # not limit it. Ask for read only; comments still come from claude[bot] (ADR 0012).
+          additional_permissions: |
+            contents: read
           # The review standard, the output format and the loop protection are in .claude/agents/reviewer.md.
           prompt: |
             REPO: ${{ github.repository }}
@@ -76,7 +102,8 @@ jobs:
             Review this pull request in CI mode.
           # --model overrides the model in the agent file (Opus, for a person who starts it); CI runs the lighter one.
           # The reviewer runs bmad-code-review: uv, lens subagents (Agent), and Write/Edit for the review's own
-          # files, which stay on the runner. contents: read and no push keep the job read-only towards GitHub.
+          # files, which stay on the runner. uv run can run any code: the token limit above is what keeps it
+          # from pushing, and it has not been verified in a run (ADR 0012).
           # --max-turns and MAX_COST_USD_REVIEW were set before the thorough lenses; re-measure them (ADR 0003).
           claude_args: |
             --agent reviewer
