@@ -104,3 +104,8 @@ test("README.md links the synced docs index", () => {
     assert.ok(links.includes(f), `README.md does not link ${f}`);
   }
 });
+
+test("README.md says which repository settings to turn on, and what gitleaks covers", () => {
+  const text = read("README.md");
+  for (const needle of [/secret scanning/i, /push protection/i, /Dependabot alerts/, /private/i, /gitleaks/]) assert.match(text, needle);
+});

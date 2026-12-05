@@ -85,6 +85,16 @@ test("security-model.md states the spend model", () => {
   assert.match(text, /^#{1,3} .*known gaps/im);
 });
 
+test("security-model.md marks each known gap and no longer relies on contents: read in the workflow", () => {
+  const text = read("docs/agentic/security-model.md");
+  assert.match(text, /adr\/0012-security-posture\.md/);
+  assert.doesNotMatch(text, /contents: read` still keeps|with `contents: read` and no push it cannot/);
+  const gaps = text.split(/^## Known gaps$/m)[1].split(/^## /m)[0];
+  const items = gaps.split("\n").filter((l) => l.startsWith("- "));
+  assert.ok(items.length > 0);
+  for (const line of items) assert.match(line, /Accepted risk|Gap/, line);
+});
+
 const adrFiles = () => readdirSync(`${root}docs/agentic/adr`).filter((f) => f.endsWith(".md")).sort();
 
 test("every synced ADR has an Alternatives section", () => {
