@@ -65,7 +65,7 @@ The list comes from [scripts/commands.json](scripts/commands.json). Use `node sc
 
 ## Checking for updates
 
-Nothing checks on a schedule (ADR 0010, in `docs/template/adr/` of the template repository). When you want to know whether you are behind, run `node scripts/staleness.mjs`. It is read-only and reports the template, the pinned BMAD and graphify versions and the GitHub Actions in your workflows, with the changes since your version. Exit code 0 means current, 1 something is outdated, 2 a check could not run.
+Nothing checks on a schedule (ADR 0010, in `docs/template/adr/` of the template repository). When you want to know whether you are behind, run `node scripts/staleness.mjs`. It is read-only and reports the template, the pinned BMAD and graphify versions, and the GitHub Actions and the gitleaks version in your workflows, with what changed or where to read about it. Exit code 0 means current, 1 something is outdated, 2 a check could not run.
 
 ## Updating a project
 

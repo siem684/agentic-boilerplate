@@ -86,7 +86,7 @@
       "example": "node scripts/vendor.mjs verify"
     },
     "staleness": {
-      "summary": "Report which dependencies are behind: the template, vendored components and pinned GitHub Actions (read-only)",
+      "summary": "Report which dependencies are behind: the template, vendored components, pinned GitHub Actions and the gitleaks version (read-only)",
       "audience": "you",
       "flags": [
         { "flag": "--root <dir>", "description": "Project directory (default: current directory)" }
