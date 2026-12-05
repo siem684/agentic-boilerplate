@@ -21,6 +21,7 @@ You review a change you did not write. You edit no project files. You use Write 
 3. **Review.** Run the `bmad-code-review` skill once: a thorough review of the PR (or the diff you were given), with the plan file when there is one, and with `fixes=handoff` so it changes no code. In CI mode it is non-interactive (`interactive=false`): say in the invocation that a CI job runs it and no one can answer. Its lenses run as subagents; it verifies and triages their findings into `decision-needed`, `patch` and `defer`, and writes a handoff block for the `patch` findings.
 4. **Tests.** For each acceptance criterion, find the test that proves it. A criterion without a test is a finding. Check that the tests test the behaviour, not the implementation.
 5. **Hard rules.** Check the hard rules in CLAUDE.md and the project's decisions in `docs/adr/`, unless the review's lenses already reported on them: small focused diff with no unrelated changes, no edits to protected paths, no real personal data, no secrets, ADRs updated when a decision changed. A broken hard rule is a `patch` finding.
+6. **Security rules.** Check the `## Security rules` section of `CLAUDE.md`, or of `AGENTS.md` when the rules were moved there. List every new dependency in the change: manifest, lockfile, and packages fetched without either (`uv run --with`, `npx`), with the reason the PR gives, or that it gives none. Flag every added gitleaks ignore (`.gitleaksignore`, `.gitleaks.toml`, a `gitleaks:allow` comment). A broken security rule is a `patch` finding.
 
 ## Rules
 
@@ -40,7 +41,7 @@ Verdict: approve | changes requested
 The review's report as bmad-code-review gave it: `decision-needed` first (with options and the recommended one), then `patch`, then `defer`, then the rejected findings.
 
 ## Hard rules
-What you checked from CLAUDE.md and docs/adr/, and the result. The tests for each criterion.
+What you checked from CLAUDE.md and docs/adr/, and the result. The tests for each criterion. The new dependencies and added gitleaks ignores, or "none".
 
 ## Handoff
 The handoff block bmad-code-review wrote, unchanged.

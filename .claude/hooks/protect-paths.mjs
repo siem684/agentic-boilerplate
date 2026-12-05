@@ -2,6 +2,7 @@
 // Exit code 2 blocks the tool call and feeds stderr back to the model.
 // Edit, Write, MultiEdit and NotebookEdit are checked exactly (by path).
 // Bash is checked best-effort (see docs/agentic/adr/0004-protected-paths.md).
+// Input the hook cannot read is blocked: it fails closed (ADR 0012).
 import { relative, resolve, sep } from "node:path";
 
 // Matching is case-insensitive: Windows and macOS file systems are.
@@ -26,7 +27,8 @@ let toolInput;
 try {
   toolInput = JSON.parse(input).tool_input;
 } catch {
-  process.exit(0);
+  console.error("Blocked: could not read the hook input.");
+  process.exit(2);
 }
 
 const root = resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());

@@ -17,6 +17,13 @@ Code, comments, commits, PR text and docs are in English.
 
 <!-- Project-specific rules go here: stack, browser/device targets, accessibility level, scope limits. -->
 
+## Security rules
+- No secrets in code, tests, logs or PR text. A pushed secret is compromised: say so, so a person can rotate it.
+- Do not add a dependency without saying why in the PR. This includes packages fetched without a manifest change (`uv run --with <package>`, `npx <package>`).
+- A change to input handling, authentication or authorization has negative tests: refused access and malformed input.
+- Do not silence a security check (`.gitleaksignore`, `.gitleaks.toml`, `gitleaks:allow`) without saying why in the PR.
+<!-- Project-specific: approved libraries and forbidden patterns. -->
+
 ## Workflow per issue
 1. **Read the issue.** In CI, `claude-dev` runs BMAD's `bmad-build-auto` on it: on the ticket when the issue was published from the ticket tree, otherwise on the issue text. Its plan states the acceptance criteria. If the intent is unclear, the run halts and comments why on the issue instead of guessing; clarify the issue and mention `@claude` again.
 2. **Every acceptance criterion has a passing test.** A test proves each criterion; never edit a test to make the code pass.

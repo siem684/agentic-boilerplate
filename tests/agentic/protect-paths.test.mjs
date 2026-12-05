@@ -92,9 +92,13 @@ test("Bash commands that only read protected paths, or write elsewhere, are allo
   }
 });
 
-test("malformed or empty hook input does not block", () => {
-  const r = spawnSync(process.execPath, [HOOK], { input: "not json", encoding: "utf8" });
-  assert.equal(r.status, 0);
+// #25: a hook that cannot read what it is asked to check must not let the call through.
+test("unreadable hook input is blocked", () => {
+  for (const input of ["not json", "", "null"]) {
+    const r = spawnSync(process.execPath, [HOOK], { input, encoding: "utf8" });
+    assert.equal(r.status, 2, JSON.stringify(input));
+    assert.match(r.stderr, /could not read/i, JSON.stringify(input));
+  }
   assert.ok(allowed(run("Edit", {})));
 });
 

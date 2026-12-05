@@ -64,6 +64,7 @@ function defaultRoutes() {
     "/gh/repos/actions/setup-node/releases/latest": json({ tag_name: "v5.0.1" }),
     "/gh/repos/actions/upload-artifact/releases/latest": json({ tag_name: "v4.6.2" }),
     "/gh/repos/anthropics/claude-code-action/releases/latest": json({ tag_name: "v1.0.20" }),
+    "/gh/repos/gitleaks/gitleaks/releases/latest": json({ tag_name: "v8.30.1" }),
   };
 }
 
@@ -83,7 +84,7 @@ before(async () => {
 });
 after(() => server.close());
 
-function project({ lock = { based_on: "0.1.0", repo: "acme/tpl" }, bmad = "7.1.0", extraWorkflow = "" } = {}) {
+function project({ lock = { based_on: "0.1.0", repo: "acme/tpl" }, bmad = "7.1.0", extraWorkflow = "", gitleaks = null } = {}) {
   const root = tempDir("staleness-test-");
   if (lock) writeFileSync(join(root, "boilerplate.lock"), JSON.stringify(lock));
   writeFileSync(
@@ -120,6 +121,7 @@ function project({ lock = { based_on: "0.1.0", repo: "acme/tpl" }, bmad = "7.1.0
       `      - uses: actions/upload-artifact@${SHA}`,
       "      - uses: ./.github/actions/local",
       "      - run: echo hi",
+      ...(gitleaks ? ["        env:", `          GITLEAKS_VERSION: "${gitleaks}"`] : []),
       "",
     ].join("\n")
   );
@@ -349,4 +351,24 @@ test("in the template itself (template.json, no lock) the template line says so"
   const r = await run(root);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /template\s+this is the template/);
+});
+
+test("an outdated gitleaks pin is reported", async () => {
+  fresh();
+  const r = await run(project({ gitleaks: "8.30.0" }));
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /gitleaks +8\.30\.0 -> 8\.30\.1 +OUTDATED/);
+});
+
+test("a current gitleaks pin is up to date", async () => {
+  fresh();
+  const r = await run(project({ gitleaks: "8.30.1" }));
+  assert.match(r.stdout, /gitleaks +8\.30\.1 +up to date/);
+});
+
+test("without a pin there is no gitleaks row and no error", async () => {
+  fresh();
+  const r = await run(project());
+  assert.doesNotMatch(r.stdout, /Tools in workflows|gitleaks/);
+  assert.equal(seen.filter((s) => s.path.includes("gitleaks")).length, 0);
 });

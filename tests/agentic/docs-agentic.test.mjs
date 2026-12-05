@@ -59,6 +59,12 @@ test("architecture.md names every agent and workflow", () => {
   for (const name of [...agents, "claude.yml", "ci.yml"]) assert.ok(text.includes(name), `architecture.md does not mention ${name}`);
 });
 
+test("architecture.md describes the secret scan job and that the review waits for it", () => {
+  const text = read("docs/agentic/architecture.md");
+  assert.match(text, /`secrets`[^\n]*gitleaks/);
+  assert.match(text, /after `check` and `secrets` pass/);
+});
+
 test("vendoring.md lists BMAD v7's prerequisites and says to update BMAD through the pin", () => {
   const text = read("docs/agentic/vendoring.md");
   assert.match(text, /Node 22\+/);
@@ -85,11 +91,32 @@ test("security-model.md states the spend model", () => {
   assert.match(text, /^#{1,3} .*known gaps/im);
 });
 
+test("security-model.md marks each known gap and no longer relies on contents: read in the workflow", () => {
+  const text = read("docs/agentic/security-model.md");
+  assert.match(text, /adr\/0012-security-posture\.md/);
+  assert.doesNotMatch(text, /contents: read` still keeps|with `contents: read` and no push it cannot/);
+  const gaps = text.split(/^## Known gaps$/m)[1].split(/^## /m)[0];
+  const items = gaps.split("\n").filter((l) => l.startsWith("- "));
+  assert.ok(items.length > 0);
+  for (const line of items) assert.match(line, /Accepted risk|Gap/, line);
+});
+
 const adrFiles = () => readdirSync(`${root}docs/agentic/adr`).filter((f) => f.endsWith(".md")).sort();
 
 test("every synced ADR has an Alternatives section", () => {
   assert.ok(adrFiles().length >= 7);
   for (const f of adrFiles()) assert.match(read(`docs/agentic/adr/${f}`), /^##\s+Alternatives/m, `${f} has no "## Alternatives" section`);
+});
+
+test("ADRs 0012-0014 record the security posture and decisions.md has a row for each", () => {
+  const decisions = read("docs/agentic/decisions.md");
+  for (const f of ["0012-security-posture.md", "0013-actions-pinned-by-sha.md", "0014-security-checks-and-dependencies.md"]) {
+    assert.ok(adrFiles().includes(f), f);
+    assert.ok(decisions.split("\n").some((l) => l.startsWith("|") && l.includes(`adr/${f}`)), `no row for ${f}`);
+  }
+  const posture = read("docs/agentic/adr/0012-security-posture.md");
+  for (const needle of [/ANTHROPIC_API_KEY/, /network/i, /human/i, /_bmad/, /uv run/, /additional_permissions/, /persist-credentials/]) assert.match(posture, needle);
+  assert.doesNotMatch(decisions, /^- \*\*GitHub Actions are pinned/m);
 });
 
 test("decisions.md lists every ADR in docs/agentic/adr", () => {

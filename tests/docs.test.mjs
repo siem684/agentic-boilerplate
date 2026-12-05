@@ -104,3 +104,19 @@ test("README.md links the synced docs index", () => {
     assert.ok(links.includes(f), `README.md does not link ${f}`);
   }
 });
+
+test("README.md says which repository settings to turn on, and what gitleaks covers", () => {
+  const text = read("README.md");
+  for (const needle of [/secret scanning/i, /push protection/i, /Dependabot alerts/, /private/i, /gitleaks/]) assert.match(text, needle);
+});
+
+test("the changelog tells existing projects what to copy for the security work (#25)", () => {
+  const unreleased = read("CHANGELOG.md").split("## [Unreleased]")[1].split("## [0.3.0]")[0];
+  for (const needle of [/gitleaks/, /\.gitleaksignore/, /rotate/i, /## Security rules/, /additional_permissions/]) assert.match(unreleased, needle);
+});
+
+test("the Action required line covers a customised hook, the stopped review and where the settings are (#25)", () => {
+  const unreleased = read("CHANGELOG.md").split("## [Unreleased]")[1].split("## [0.3.0]")[0];
+  const action = unreleased.split("\n").find((l) => l.startsWith("**Action required:**"));
+  for (const needle of [/protect-paths\.mjs` as a conflict/, /exit 2/, /review job does not run/, /template's \[README\]\(README\.md\)/]) assert.match(action, needle);
+});

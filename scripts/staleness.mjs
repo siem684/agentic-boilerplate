@@ -9,6 +9,7 @@
 //             entries and the agentic-layer files that changed in between
 //   vendored  the pins in vendor.json (npm, PyPI) against the registries
 //   actions   the `# vX` comment next to each SHA-pinned action in .github/workflows
+//   tools     the GITLEAKS_VERSION pin in .github/workflows
 // Model IDs are not checked (there is no key-free way to ask).
 //
 // Exit code: 0 everything current, 1 something outdated, 2 a check failed (wins over 1).
@@ -212,13 +213,42 @@ async function checkActions() {
   );
 }
 
+// ---- tools a workflow downloads --------------------------------------------------------
+
+async function checkTools() {
+  const dir = join(root, ".github/workflows");
+  if (!existsSync(dir)) return [];
+  const PIN = /^\s*GITLEAKS_VERSION:\s*["']?v?(\d+(?:\.\d+)+)["']?\s*(?:#.*)?$/;
+  const pins = new Set();
+  for (const f of readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) {
+    for (const line of readFileSync(join(dir, f), "utf8").split(/\r?\n/)) {
+      const m = line.match(PIN);
+      if (m) pins.add(m[1]);
+    }
+  }
+  const repo = "gitleaks/gitleaks";
+  return Promise.all(
+    [...pins].map(async (current) => {
+      try {
+        const tag = await latestRelease(repo);
+        return isBehind(current, tag)
+          ? outdated("gitleaks", current, strip(tag), [`changes: ${GITHUB}/${repo}/releases`, "update the checksum in the workflow too"])
+          : upToDate("gitleaks", current);
+      } catch (e) {
+        return failed("gitleaks", e);
+      }
+    })
+  );
+}
+
 // ---- report ----------------------------------------------------------------------------
 
-const [template, vendored, actions] = await Promise.all([checkTemplate(), checkVendored(), checkActions()]);
+const [template, vendored, actions, tools] = await Promise.all([checkTemplate(), checkVendored(), checkActions(), checkTools()]);
 const sections = [
   ["Template", [template]],
   ["Vendored components", vendored],
   ["GitHub Actions", actions],
+  ["Tools in workflows", tools],
   ["Not checked", [note("models", "no key-free way to ask. Revisit the model IDs in the agent files and workflows now and then (ADR 0002).")]],
 ].filter(([, rows]) => rows.length);
 const width = Math.max(...sections.flatMap(([, rows]) => rows.map((r) => r.name.length)));

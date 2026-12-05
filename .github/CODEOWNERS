@@ -9,3 +9,48 @@
 # _bmad-output/ is BMAD's working folder and has no owner.
 /_bmad/config.toml  {{OWNER}}
 /_bmad/custom/      {{OWNER}}
+# Dependency manifests and lockfiles, and the files that silence the secret scan, in
+# any folder (ADR 0014). Code owners work on public repositories, and on private ones
+# only with GitHub Pro, Team or Enterprise.
+# Node
+package.json            {{OWNER}}
+package-lock.json       {{OWNER}}
+npm-shrinkwrap.json     {{OWNER}}
+yarn.lock               {{OWNER}}
+pnpm-lock.yaml          {{OWNER}}
+bun.lock                {{OWNER}}
+bun.lockb               {{OWNER}}
+# Python
+pyproject.toml          {{OWNER}}
+requirements*.txt       {{OWNER}}
+uv.lock                 {{OWNER}}
+poetry.lock             {{OWNER}}
+Pipfile                 {{OWNER}}
+Pipfile.lock            {{OWNER}}
+# Go and Rust
+go.mod                  {{OWNER}}
+go.sum                  {{OWNER}}
+Cargo.toml              {{OWNER}}
+Cargo.lock              {{OWNER}}
+# Java
+pom.xml                 {{OWNER}}
+*.gradle                {{OWNER}}
+*.gradle.kts            {{OWNER}}
+gradle.lockfile         {{OWNER}}
+libs.versions.toml      {{OWNER}}
+# .NET
+*.csproj                {{OWNER}}
+*.fsproj                {{OWNER}}
+*.vbproj                {{OWNER}}
+packages.config         {{OWNER}}
+packages.lock.json      {{OWNER}}
+Directory.Packages.props {{OWNER}}
+# Ruby and PHP
+Gemfile                 {{OWNER}}
+Gemfile.lock            {{OWNER}}
+*.gemspec               {{OWNER}}
+composer.json           {{OWNER}}
+composer.lock           {{OWNER}}
+# Secret scan
+.gitleaksignore         {{OWNER}}
+.gitleaks.toml          {{OWNER}}

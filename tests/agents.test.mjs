@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { actionSteps } from "./agentic/helpers/workflow-steps.mjs";
 
 const AGENTS_DIR = new URL("../.claude/agents/", import.meta.url);
 const agent = (name) => readFileSync(new URL(`${name}.md`, AGENTS_DIR), "utf8");
@@ -116,4 +117,50 @@ test("reviewer.md says in its frontmatter that --model overrides its model", () 
   const frontmatter = agent("reviewer").match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
   assert.match(frontmatter, /^model: claude-opus-5-5$/m);
   assert.match(frontmatter, /^#.*--model.*overrid/im);
+});
+
+// #25: the security rules are seeded in CLAUDE.md, and the owner reviews dependency files.
+test("CLAUDE.md has a Security rules section with the defaults", () => {
+  const section = claudeMd.split(/^## Security rules$/m)[1]?.split(/^## /m)[0] ?? "";
+  for (const needle of [/secrets/i, /dependency/i, /uv run --with/, /npx/, /refused access/i, /malformed input/i, /gitleaksignore/, /approved libraries/i]) {
+    assert.match(section, needle);
+  }
+});
+
+test("CODEOWNERS names the owner for dependency manifests, lockfiles and the gitleaks files", () => {
+  const codeowners = readFileSync(new URL("../.github/CODEOWNERS", import.meta.url), "utf8");
+  const owned = codeowners.split("\n").map((l) => l.trim()).filter((l) => l.endsWith("{{OWNER}}")).map((l) => l.split(/ +/)[0]);
+  for (const p of [
+    "package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+    "pyproject.toml", "requirements*.txt", "uv.lock", "poetry.lock", "Pipfile", "Pipfile.lock",
+    "go.mod", "go.sum", "Cargo.toml", "Cargo.lock",
+    "pom.xml", "*.gradle", "*.gradle.kts", "gradle.lockfile", "libs.versions.toml",
+    "*.csproj", "*.fsproj", "*.vbproj", "packages.config", "packages.lock.json", "Directory.Packages.props",
+    "Gemfile", "Gemfile.lock", "*.gemspec", "composer.json", "composer.lock",
+    ".gitleaksignore", ".gitleaks.toml",
+  ]) assert.ok(owned.includes(p), p);
+});
+
+// #25: the secret scan is a job of its own, pinned, checked before unpacking, and the review waits for it.
+test("ci.yml scans for secrets with a pinned and verified gitleaks, and the review needs it", () => {
+  const job = ciYml.split(/^  secrets:\r?\n/m)[1]?.split(/^  [\w-]+:/m)[0] ?? "";
+  assert.ok(job, "no secrets job");
+  assert.doesNotMatch(job, /^ +if:/m, "it also runs in the template repository");
+  assert.match(job, /fetch-depth: 0/);
+  assert.match(job, /GITLEAKS_VERSION: "8\.30\.1"/);
+  assert.match(job, /GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"/);
+  assert.match(job, /set -euo pipefail/);
+  const check = job.indexOf("sha256sum -c");
+  assert.ok(check > 0 && check < job.indexOf("tar -xzf"), "verify before extracting");
+  assert.match(job, /gitleaks" git --redact/);
+  assert.match(ciYml, /needs: \[check, secrets\]/);
+});
+
+test("the review step asks for no write access to contents", () => {
+  assert.match(actionSteps(ciYml)[0], /additional_permissions: \|\r?\n\s+contents: read\b/);
+  assert.doesNotMatch(ciYml, /contents: read and no push keep/);
+});
+
+test("reviewer.md checks the security rules, lists new dependencies and flags gitleaks ignores", () => {
+  for (const needle of [/Security rules/, /AGENTS\.md/, /new dependenc/i, /gitleaks/]) assert.match(agent("reviewer"), needle);
 });
