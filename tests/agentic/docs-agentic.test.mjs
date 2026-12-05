@@ -59,6 +59,12 @@ test("architecture.md names every agent and workflow", () => {
   for (const name of [...agents, "claude.yml", "ci.yml"]) assert.ok(text.includes(name), `architecture.md does not mention ${name}`);
 });
 
+test("architecture.md describes the secret scan job and that the review waits for it", () => {
+  const text = read("docs/agentic/architecture.md");
+  assert.match(text, /`secrets`[^\n]*gitleaks/);
+  assert.match(text, /after `check` and `secrets` pass/);
+});
+
 test("vendoring.md lists BMAD v7's prerequisites and says to update BMAD through the pin", () => {
   const text = read("docs/agentic/vendoring.md");
   assert.match(text, /Node 22\+/);

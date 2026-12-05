@@ -20,6 +20,7 @@ branch claude/issue-<nr>-..., PR "Closes #<nr>"
         |
         v
 ci.yml  check job    runs the project's check command
+        secrets job  scans the history for secrets
         review job   independent review comment (once, plus one automated fix round)
         |
         v
@@ -49,7 +50,7 @@ Who calls whom: `claude-dev` runs the `bmad-build-auto` skill, which starts its 
 | File | Trigger | What it does |
 |---|---|---|
 | `claude.yml` | `@claude` in an issue, comment or review | Runs `claude-dev`; then telemetry, a budget-overrun comment and an artifact upload. |
-| `ci.yml` | Pull requests and pushes to the default branch | `check` runs your check command. `review` runs only for `claude/` branches of the same repository, after `check` passes. |
+| `ci.yml` | Pull requests and pushes to the default branch | `check` runs your check command. `secrets` scans the history with gitleaks ([ADR 0014](adr/0014-security-checks-and-dependencies.md)). `review` runs only for `claude/` branches of the same repository, after `check` and `secrets` pass. |
 
 A third workflow, `template-ci.yml`, runs this template's own tests and exists only in the template repository. All actions are pinned by commit SHA. There are no scheduled workflows: nothing checks for updates on its own.
 
